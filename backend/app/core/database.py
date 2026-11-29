@@ -2,8 +2,14 @@ from collections.abc import Iterator
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import DeclarativeBase
+from backend.app.core.config import get_settings
 
-from app.core.config import settings
+
+class Base(DeclarativeBase):
+    pass
+
+settings = get_settings()
 
 engine = create_engine(
     settings.database_url,

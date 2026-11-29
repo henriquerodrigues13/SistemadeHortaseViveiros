@@ -25,17 +25,19 @@ dev = [
     "ruff>=0.6",
 ]
 
-[tool.setuptools.packages.find]
-include = ["app*"]
+[tool.setuptools]
+packages = []
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = [".."]
 addopts = "-ra"
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["alembic/versions"]
+src = [".."]
+extend-exclude = ["alembic"]
 
 [tool.ruff.lint]
 select = [
@@ -47,6 +49,6 @@ select = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-
 "app/**/router.py" = ["B008"]
 "app/core/deps.py" = ["B008"]
+"app/models.py" = ["F401"]

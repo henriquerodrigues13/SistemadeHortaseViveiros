@@ -11,7 +11,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
-class Settings(BaseSettings):
+class settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",
         env_file_encoding="utf-8",
@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     ambiente: Literal["desenvolvimento", "producao"] = "desenvolvimento"
 
     # Banco de dados
-    database_url: str = "sqlite:///./data/hortas.db"
+    database_url: str = f"sqlite:///{(BACKEND_DIR / 'data' / 'hortas.db').as_posix()}"
 
     # Segurança (sem valor padrão: se faltar no .env, a API não sobe)
     jwt_secret_key: SecretStr
@@ -56,6 +56,6 @@ class Settings(BaseSettings):
 
 
 @lru_cache
-def get_settings() -> Settings:
+def get_settings() -> settings:
     """Cria as configurações uma única vez e reaproveita nas próximas chamadas."""
-    return Settings()
+    return settings()
