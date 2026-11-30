@@ -16,13 +16,6 @@ esquema_bearer = HTTPBearer(auto_error=False)
 
 DbSession = Annotated[Session, Depends(get_db)]
 
-def get_db() -> Generator[Session, None, None]:
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
-
 def get_usuario_atual(
     credenciais: HTTPAuthorizationCredentials | None = Depends(esquema_bearer),
     db: Session = Depends(get_db),) -> Usuario:
