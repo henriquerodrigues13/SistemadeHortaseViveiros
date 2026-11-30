@@ -8,6 +8,9 @@ from backend.app.core.database import Base
 if TYPE_CHECKING:
     from backend.app.modules.hortas.models import Horta
 
+PERFIL_ROOT = "root"
+PERFIL_ADMIN = "adm"
+PERFIL_RESPONSAVEL = "rep"
 
 class Usuario(Base):
     __tablename__ = "usuario"

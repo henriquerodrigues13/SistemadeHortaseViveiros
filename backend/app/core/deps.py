@@ -6,7 +6,7 @@ from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from backend.app.core.exceptions import NaoAutenticado
+from backend.app.core.exceptions import NaoAutenticado, AcessoNegado
 from backend.app.core.security import ler_token_acesso
 from backend.app.modules.usuarios.models import Usuario
 
@@ -25,8 +25,7 @@ def get_db() -> Generator[Session, None, None]:
 
 def get_usuario_atual(
     credenciais: HTTPAuthorizationCredentials | None = Depends(esquema_bearer),
-    db: Session = Depends(get_db),
-) -> Usuario:
+    db: Session = Depends(get_db),) -> Usuario:
     if credenciais is None:
         raise NaoAutenticado("Token não informado.")
 
@@ -39,3 +38,10 @@ def get_usuario_atual(
         raise NaoAutenticado("Usuário não encontrado ou inativo.")
 
     return usuario
+
+def exigir_perfil(*perfis: str):
+    def depedencia(usuario: Usuario = Depends(get_usuario_atual)):
+        if usuario.tipo_perfil not in perfis:
+            raise AcessoNegado("Acesso restrito aos perfis: " + ", ".join(perfis) + ".")
+        return usuario
+    return depedencia
