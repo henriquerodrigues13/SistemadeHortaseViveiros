@@ -1,6 +1,4 @@
 from typing import Annotated
-from collections.abc import Generator
-from backend.app.core.database import SessionLocal
 
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer

@@ -1,8 +1,6 @@
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
-
-
 class CadastroAdministrador(BaseModel):
     nome: str = Field(min_length=2, max_length=100)
     email: EmailStr

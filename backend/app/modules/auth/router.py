@@ -5,7 +5,7 @@ from backend.app.modules.usuarios.models import Usuario
 from backend.app.modules.auth import service
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
-from backend.app.modules.usuarios.models import (PERFIL_ROOT, PERFIL_ADMIN, PERFIL_RESPONSAVEL)
+from backend.app.modules.usuarios.models import PERFIL_ROOT
 
 router = APIRouter(prefix="/auth", tags=["Autenticação"])
 
