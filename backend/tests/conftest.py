@@ -39,7 +39,15 @@ def db():
 @pytest.fixture()
 def client(db):
     """Cliente HTTP do app, usando o banco de teste no lugar do real."""
-    app.dependency_overrides[get_db] = lambda: db
-    with TestClient(app) as c:
-        yield c
+    def usar_banco_de_teste():
+        # Igual ao get_db real: se a requisição falhar, desfaz a transação.
+        try:
+            yield db
+        except Exception:
+            db.rollback()
+            raise
+
+    app.dependency_overrides[get_db] = usar_banco_de_teste
+    # Sem "with": assim o lifespan do app (que cria o Root no banco real) não roda.
+    yield TestClient(app)
     app.dependency_overrides.clear()
