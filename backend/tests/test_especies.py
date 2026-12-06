@@ -202,3 +202,122 @@ def test_tabela_de_frequencias():
     assert (frequencia_de("media").intervalo_dias, frequencia_de("media").regas_por_dia) == (1, 1)
     alta = frequencia_de("alta")
     assert (alta.intervalo_dias, alta.regas_por_dia, alta.turnos) == (1, 2, ("manha", "tarde"))
+
+
+# ---------- busca por nome (BE-14 / RF08) ----------
+
+def nomes(resposta):
+    return [e["nome_popular"] for e in resposta.json()]
+
+
+def buscar(client, usuario, termo, **extra):
+    return client.get("/especies", params={"busca": termo, **extra}, headers=cabecalho(usuario))
+
+
+def cadastrar_varias(client, root):
+    criar(client, root, nome_popular="Alface Crespa", nome_cientifico="Lactuca sativa")
+    criar(client, root, nome_popular="Rúcula", nome_cientifico="Eruca vesicaria")
+    criar(client, root, nome_popular="Cheiro-verde", nome_cientifico=None)
+    criar(client, root, nome_popular="Hortelã", nome_cientifico="Mentha spicata")
+
+
+def test_busca_por_parte_do_nome_popular(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    cadastrar_varias(client, root)
+    assert nomes(buscar(client, root, "alf")) == ["Alface Crespa"]
+
+
+def test_busca_por_nome_cientifico(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    cadastrar_varias(client, root)
+    assert nomes(buscar(client, root, "mentha")) == ["Hortelã"]
+
+
+def test_busca_ignora_maiusculas(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    cadastrar_varias(client, root)
+    assert nomes(buscar(client, root, "ALFACE")) == ["Alface Crespa"]
+
+
+def test_busca_ignora_acentos_nos_dois_sentidos(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    cadastrar_varias(client, root)
+    assert nomes(buscar(client, root, "rucula")) == ["Rúcula"]
+    assert nomes(buscar(client, root, "HORTELÃ")) == ["Hortelã"]
+    assert nomes(buscar(client, root, "hortela")) == ["Hortelã"]
+    assert nomes(buscar(client, root, "Rúcula")) == ["Rúcula"]
+
+
+def test_busca_sem_resultado_devolve_lista_vazia(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    cadastrar_varias(client, root)
+    r = buscar(client, root, "xyz")
+    assert r.status_code == 200 and r.json() == []
+
+
+def test_busca_vazia_ou_so_espacos_lista_todas(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    cadastrar_varias(client, root)
+    assert len(buscar(client, root, "").json()) == 4
+    assert len(buscar(client, root, "   ").json()) == 4
+
+
+def test_busca_nao_casa_pedaco_de_um_nome_com_pedaco_do_outro(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    criar(client, root, nome_popular="Alface", nome_cientifico="Lactuca sativa")
+    assert buscar(client, root, "alface lactuca").json() == []
+
+
+def test_busca_trata_porcento_e_sublinhado_como_texto(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    cadastrar_varias(client, root)
+    assert buscar(client, root, "%").json() == []
+    assert buscar(client, root, "_").json() == []
+
+
+def test_busca_respeita_inativas(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    cadastrar_varias(client, root)
+    id_alface = buscar(client, root, "alface").json()[0]["id"]
+    client.patch(f"/especies/{id_alface}/inativar", headers=cabecalho(root))
+    assert buscar(client, root, "alface").json() == []
+    assert nomes(buscar(client, root, "alface", incluir_inativas=True)) == ["Alface Crespa"]
+
+
+def test_busca_acompanha_a_edicao_do_nome(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    especie_id = criar(client, root).json()["id"]
+    client.put(f"/especies/{especie_id}", json={"nome_popular": "Couve", "nome_cientifico": None},
+               headers=cabecalho(root))
+    assert buscar(client, root, "alface").json() == []
+    assert buscar(client, root, "lactuca").json() == []
+    assert nomes(buscar(client, root, "couve")) == ["Couve"]
+
+
+def test_responsavel_tambem_busca(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    admin, horta = admin_e_horta(db)
+    rep = criar_usuario(db, PERFIL_RESPONSAVEL, horta_id=horta.id)
+    cadastrar_varias(client, root)
+    assert nomes(buscar(client, rep, "rucula")) == ["Rúcula"]
+
+
+def test_busca_sem_token_401(client, db):
+    assert client.get("/especies", params={"busca": "a"}).status_code == 401
+
+
+def test_busca_rapida_com_muitas_especies(client, db):
+    # RNF03: resposta em até 3 segundos
+    import time
+    from backend.app.modules.especies.models import Especie as E
+    db.add_all(
+        E(nome_popular=f"Especie {i}", tipo="hortalica", ciclo_dias=30,
+          necessidade_agua="media", necessidade_luz="sol_pleno")
+        for i in range(2000)
+    )
+    db.commit()
+    root = criar_usuario(db, PERFIL_ROOT)
+    inicio = time.perf_counter()
+    r = buscar(client, root, "especie 19")
+    assert time.perf_counter() - inicio < 3
+    assert r.status_code == 200 and len(r.json()) == 111

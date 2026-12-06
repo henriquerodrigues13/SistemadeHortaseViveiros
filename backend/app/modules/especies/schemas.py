@@ -1,8 +1,7 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
-
 from backend.app.modules.especies.irrigacao import descricao_frequencia
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 TipoEspecie = Literal["hortalica", "fruta", "tempero", "medicinal", "arvore", "outro"]
 NivelAgua = Literal["baixa", "media", "alta"]

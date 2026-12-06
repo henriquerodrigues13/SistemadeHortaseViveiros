@@ -1,4 +1,5 @@
 from backend.app.core.exceptions import Conflito, NaoEncontrado, RegraViolada
+from backend.app.core.texto import normalizar
 from backend.app.modules.especies.models import Especie
 from backend.app.modules.especies.schemas import EspecieAtualizacao, EspecieEntrada
 from backend.app.modules.plantios.models import Plantio
@@ -26,8 +27,15 @@ def criar_especie(db: Session, dados: EspecieEntrada) -> Especie:
     return especie
 
 
-def listar_especies(db: Session, incluir_inativas: bool = False) -> list[Especie]:
+def listar_especies(
+    db: Session, incluir_inativas: bool = False, busca: str | None = None
+) -> list[Especie]:
     consulta = select(Especie).order_by(func.lower(Especie.nome_popular))
+    termo = normalizar(busca)
+    if termo:
+        # escapa % e _ para o termo ser buscado como texto comum
+        termo = termo.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        consulta = consulta.where(Especie.nome_busca.like(f"%{termo}%", escape="\\"))
     if not incluir_inativas:
         consulta = consulta.where(Especie.ativo.is_(True))
     return list(db.scalars(consulta).all())

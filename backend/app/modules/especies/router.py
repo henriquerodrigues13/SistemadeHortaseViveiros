@@ -6,7 +6,7 @@ from backend.app.modules.especies.schemas import (
     EspecieResposta,
 )
 from backend.app.modules.usuarios.models import PERFIL_ADMIN, PERFIL_ROOT, Usuario
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/especies", tags=["Espécies"])
@@ -21,9 +21,10 @@ def criar(dados: EspecieEntrada, db: Session = Depends(get_db),
 
 
 @router.get("", response_model=list[EspecieResposta])
-def listar(incluir_inativas: bool = False, db: Session = Depends(get_db),
+def listar(incluir_inativas: bool = False, busca: str | None = Query(default=None, max_length=100),
+           db: Session = Depends(get_db),
            _: Usuario = Depends(get_usuario_atual)):
-    return service.listar_especies(db, incluir_inativas)
+    return service.listar_especies(db, incluir_inativas, busca)
 
 
 @router.get("/{especie_id}", response_model=EspecieResposta)
