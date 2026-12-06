@@ -1,8 +1,9 @@
 from datetime import date
 
 from backend.app.core.deps import get_db, get_usuario_atual
-from backend.app.modules.plantios import service
+from backend.app.modules.plantios import cronograma, service
 from backend.app.modules.plantios.schemas import (
+    CronogramaResposta,
     HistoricoIrrigacao,
     IrrigacaoRegistro,
     IrrigacaoResposta,
@@ -37,3 +38,10 @@ router_hortas = APIRouter(prefix="/hortas", tags=["Irrigações"])
 def historico(horta_id: int, data_inicio: date | None = None, data_fim: date | None = None,
               db: Session = Depends(get_db), usuario: Usuario = Depends(get_usuario_atual)):
     return service.historico_irrigacoes(db, usuario, horta_id, data_inicio, data_fim)
+
+
+@router_hortas.get("/{horta_id}/cronograma", response_model=CronogramaResposta)
+def cronograma_da_horta(horta_id: int, data_inicio: date, data_fim: date,
+                        db: Session = Depends(get_db),
+                        usuario: Usuario = Depends(get_usuario_atual)):
+    return cronograma.cronograma_da_horta(db, usuario, horta_id, data_inicio, data_fim)

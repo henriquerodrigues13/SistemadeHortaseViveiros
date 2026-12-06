@@ -53,3 +53,34 @@ class HistoricoIrrigacao(BaseModel):
     data_realizada: date
     usuario_id: int | None = None
     usuario_nome: str | None = None
+
+
+class EventoCronograma(BaseModel):
+    """Um acontecimento do cronograma: plantio, irrigação ou colheita prevista."""
+    tipo: str  # "plantio", "irrigacao" ou "colheita_prevista"
+    data: date
+    plantio_id: int
+    especie_id: int
+    especie_nome: str
+    quantidade: int
+    # só nas irrigações
+    irrigacao_id: int | None = None
+    turno: str | None = None
+    status: str | None = None  # realizada, pendente ou atrasada
+    data_realizada: date | None = None
+    usuario_nome: str | None = None
+
+
+class ResumoCronograma(BaseModel):
+    plantios: int = 0
+    irrigacoes: int = 0
+    irrigacoes_atrasadas: int = 0
+    colheitas_previstas: int = 0
+
+
+class CronogramaResposta(BaseModel):
+    horta_id: int
+    data_inicio: date
+    data_fim: date
+    resumo: ResumoCronograma
+    eventos: list[EventoCronograma]
