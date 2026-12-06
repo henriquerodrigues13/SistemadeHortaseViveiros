@@ -15,11 +15,18 @@ class PlantioAtualizacao(BaseModel):
     data_plantio: date | None = None
 
 
+class IrrigacaoRegistro(BaseModel):
+    # Se não vier, vale hoje.
+    data_realizada: date | None = None
+
+
 class IrrigacaoResposta(BaseModel):
     id: int
     data_prevista: date
     turno: str
     data_realizada: date | None = None
+    usuario_id: int | None = None
+    usuario_nome: str | None = None
     status: str
 
 

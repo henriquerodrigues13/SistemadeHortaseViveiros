@@ -1,6 +1,6 @@
 from datetime import date
 
-from backend.app.core.exceptions import NaoEncontrado, RegraViolada
+from backend.app.core.exceptions import AcessoNegado, Conflito, NaoEncontrado, RegraViolada
 from backend.app.core.permissoes import garantir_acesso_horta
 from backend.app.modules.colheitas.models import Colheita
 from backend.app.modules.especies.models import Especie
@@ -25,7 +25,7 @@ from backend.app.modules.plantios.schemas import (
     PlantioEntrada,
     PlantioResposta,
 )
-from backend.app.modules.usuarios.models import Usuario
+from backend.app.modules.usuarios.models import PERFIL_ADMIN, PERFIL_ROOT, Usuario
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -165,6 +165,73 @@ def remover_plantio(db: Session, usuario: Usuario, plantio_id: int) -> None:
     db.commit()
 
 
+def montar_irrigacao(irrigacao: Irrigacao, hoje: date | None = None) -> IrrigacaoResposta:
+    hoje = hoje or date.today()
+    return IrrigacaoResposta(
+        id=irrigacao.id,
+        data_prevista=irrigacao.data_prevista,
+        turno=irrigacao.turno,
+        data_realizada=irrigacao.data_realizada,
+        usuario_id=irrigacao.usuario_id,
+        usuario_nome=irrigacao.usuario.nome if irrigacao.usuario else None,
+        status=status_irrigacao(irrigacao.data_prevista, irrigacao.data_realizada, hoje),
+    )
+
+
+def _obter_irrigacao(db: Session, usuario: Usuario, irrigacao_id: int) -> Irrigacao:
+    irrigacao = db.get(Irrigacao, irrigacao_id)
+    if irrigacao is None:
+        raise NaoEncontrado("Irrigação não encontrada.")
+    garantir_acesso_horta(usuario, irrigacao.plantio.horta)
+    return irrigacao
+
+
+def registrar_irrigacao(
+    db: Session,
+    usuario: Usuario,
+    irrigacao_id: int,
+    data_realizada: date | None = None,
+    hoje: date | None = None,
+) -> Irrigacao:
+    hoje = hoje or date.today()
+    irrigacao = _obter_irrigacao(db, usuario, irrigacao_id)
+    data = data_realizada or hoje
+
+    if irrigacao.data_realizada is not None:
+        raise Conflito("Esta irrigação já foi registrada.", campo="data_realizada")
+    if data > hoje:
+        raise RegraViolada("A data da irrigação não pode ser futura.", campo="data_realizada")
+    if data < irrigacao.plantio.data_plantio:
+        raise RegraViolada(
+            "A data da irrigação não pode ser anterior à data do plantio "
+            f"({irrigacao.plantio.data_plantio.isoformat()}).",
+            campo="data_realizada",
+        )
+
+    irrigacao.data_realizada = data
+    irrigacao.usuario_id = usuario.id
+    db.commit()
+    db.refresh(irrigacao)
+    return irrigacao
+
+
+def desfazer_irrigacao(db: Session, usuario: Usuario, irrigacao_id: int) -> Irrigacao:
+    irrigacao = _obter_irrigacao(db, usuario, irrigacao_id)
+    if irrigacao.data_realizada is None:
+        raise RegraViolada("Esta irrigação não está registrada.")
+
+    # Quem registrou pode desfazer; o administrador da horta e o Root também.
+    foi_quem_registrou = irrigacao.usuario_id == usuario.id
+    if not foi_quem_registrou and usuario.tipo_perfil not in (PERFIL_ADMIN, PERFIL_ROOT):
+        raise AcessoNegado("Só quem registrou a irrigação ou um administrador pode desfazê-la.")
+
+    irrigacao.data_realizada = None
+    irrigacao.usuario_id = None
+    db.commit()
+    db.refresh(irrigacao)
+    return irrigacao
+
+
 def montar_resposta(db: Session, plantio: Plantio, hoje: date | None = None) -> PlantioResposta:
     hoje = hoje or date.today()
     irrigacoes = db.scalars(
@@ -181,13 +248,7 @@ def montar_resposta(db: Session, plantio: Plantio, hoje: date | None = None) -> 
         data_prevista_colheita=plantio.data_prevista_colheita,
         situacao=plantio.situacao,
         irrigacoes=[
-            IrrigacaoResposta(
-                id=i.id,
-                data_prevista=i.data_prevista,
-                turno=i.turno,
-                data_realizada=i.data_realizada,
-                status=status_irrigacao(i.data_prevista, i.data_realizada, hoje),
-            )
+            montar_irrigacao(i, hoje)
             for i in irrigacoes
         ],
     )

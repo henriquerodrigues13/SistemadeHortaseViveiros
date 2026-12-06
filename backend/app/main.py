@@ -6,6 +6,7 @@ from backend.app.modules.auth.router import router as auth_router
 from backend.app.modules.hortas.router import router as hortas_router
 from backend.app.modules.usuarios.router import router as responsavel_router
 from backend.app.modules.especies.router import router as especies_router
+from backend.app.modules.plantios.irrigacoes_router import router as irrigacoes_router
 from backend.app.modules.plantios.router import router as plantios_router
 from backend.app.core.config import get_settings
 from backend.app.core.deps import get_usuario_atual
@@ -27,6 +28,7 @@ app.include_router(hortas_router, dependencies=[Depends(get_usuario_atual)])
 app.include_router(responsavel_router, dependencies=[Depends(get_usuario_atual)])
 app.include_router(especies_router, dependencies=[Depends(get_usuario_atual)])
 app.include_router(plantios_router, dependencies=[Depends(get_usuario_atual)])
+app.include_router(irrigacoes_router, dependencies=[Depends(get_usuario_atual)])
 
 app.add_middleware(
     CORSMiddleware,
