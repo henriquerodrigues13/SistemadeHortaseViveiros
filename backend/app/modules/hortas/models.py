@@ -12,6 +12,9 @@ if TYPE_CHECKING:
     from backend.app.modules.viveiro.models import LoteMudas
     from backend.app.modules.notificacoes.models import EnvioEmail
 
+TIPO_HORTA = "horta"
+TIPO_VIVEIRO = "viveiro"
+
 
 class Horta(Base):
     __tablename__ = "horta"
