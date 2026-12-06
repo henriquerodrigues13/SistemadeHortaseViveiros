@@ -1,10 +1,9 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, func
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-
 from backend.app.core.database import Base
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 if TYPE_CHECKING:
     from backend.app.modules.hortas.models import Horta
@@ -22,6 +21,8 @@ class EnvioEmail(Base):
     )
     numero_tentativas: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False)
+    # Mensagem do erro quando o envio falhou (RNF09)
+    erro: Mapped[str | None] = mapped_column(Text)
 
     horta_id: Mapped[int] = mapped_column(
         ForeignKey("horta.id", ondelete="CASCADE"), nullable=False

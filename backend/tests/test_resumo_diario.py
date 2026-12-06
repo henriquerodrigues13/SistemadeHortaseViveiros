@@ -237,16 +237,141 @@ def test_falha_no_envio_e_registrada_e_tenta_de_novo(client, db, monkeypatch):
     assert (ultimo.status, ultimo.numero_tentativas) == ("enviado", 2)
 
 
-def test_para_de_tentar_depois_do_limite_de_falhas(client, db, monkeypatch):
-    montar(client, db)
-
+def quebrar_o_envio(monkeypatch, mensagem="servidor fora do ar"):
     def quebrado(*args, **kwargs):
-        raise ConnectionError("fora do ar")
+        raise ConnectionError(mensagem)
 
     monkeypatch.setattr(envio, "enviar_email", quebrado)
-    status = [executar(db)[0].status for _ in range(5)]
-    assert status == ["falhou", "falhou", "falhou", "limite_de_tentativas", "limite_de_tentativas"]
-    assert total_envios(db, "falhou") == 3
+
+
+def em(minutos):
+    return datetime.combine(HOJE, time(8, 0)) + timedelta(minutes=minutos)
+
+
+# ---------- reenvio (BE-26 / RNF09) ----------
+
+def test_nova_tentativa_so_depois_de_15_minutos(client, db, monkeypatch):
+    montar(client, db)
+    quebrar_o_envio(monkeypatch)
+    primeira = executar(db, agora=em(0))[0]
+    assert primeira.status == "falhou" and primeira.tentativas == 1
+    assert primeira.proxima_tentativa == em(15)
+
+    cedo = executar(db, agora=em(14))[0]
+    assert cedo.status == "aguardando_reenvio" and cedo.proxima_tentativa == em(15)
+    assert total_envios(db, "falhou") == 1  # não tentou de novo
+
+    segunda = executar(db, agora=em(15))[0]
+    assert segunda.status == "falhou" and segunda.tentativas == 2
+    assert segunda.proxima_tentativa == em(30)
+
+
+def test_tentativa_que_da_certo_encerra_o_reenvio(client, db, monkeypatch, capsys):
+    montar(client, db)
+    quebrar_o_envio(monkeypatch)
+    executar(db, agora=em(0))
+    monkeypatch.undo()
+    certa = executar(db, agora=em(15))[0]
+    assert certa.status == "enviado" and certa.tentativas == 2
+    assert capsys.readouterr().out.count("[E-MAIL") == 1
+    assert executar(db, agora=em(60))[0].status == "ja_enviado"
+    db.expire_all()
+    ultimo = db.query(EnvioEmail).order_by(EnvioEmail.id.desc()).first()
+    assert (ultimo.status, ultimo.numero_tentativas, ultimo.erro) == ("enviado", 2, None)
+
+
+def test_ate_3_tentativas_e_a_falha_final_fica_registrada_com_o_erro(client, db, monkeypatch):
+    montar(client, db)
+    quebrar_o_envio(monkeypatch, "senha SMTP recusada")
+    resultados = [executar(db, agora=em(15 * n))[0] for n in range(3)]
+    assert [r.status for r in resultados] == ["falhou", "falhou", "falha_definitiva"]
+    assert [r.tentativas for r in resultados] == [1, 2, 3]
+    assert resultados[2].proxima_tentativa is None
+    assert resultados[2].erro == "ConnectionError: senha SMTP recusada"
+
+    db.expire_all()
+    registros = db.query(EnvioEmail).order_by(EnvioEmail.id).all()
+    assert [(r.status, r.numero_tentativas) for r in registros] == [
+        ("falhou", 1), ("falhou", 2), ("falha_definitiva", 3)]
+    assert all(r.erro == "ConnectionError: senha SMTP recusada" for r in registros)
+    assert registros[0].data_hora == em(0) and registros[2].data_hora == em(30)
+
+
+def test_depois_da_falha_final_nao_tenta_mais_no_dia(client, db, monkeypatch):
+    montar(client, db)
+    quebrar_o_envio(monkeypatch)
+    for n in range(3):
+        executar(db, agora=em(15 * n))
+    depois = [executar(db, agora=em(60 + 15 * n))[0].status for n in range(3)]
+    assert depois == ["limite_de_tentativas"] * 3
+    assert total_envios(db) == 3
+
+
+def test_no_dia_seguinte_as_tentativas_recomecam(client, db, monkeypatch, capsys):
+    montar(client, db, inicio=-3)
+    quebrar_o_envio(monkeypatch)
+    for n in range(3):
+        executar(db, agora=em(15 * n))
+    monkeypatch.undo()
+    amanha = datetime.combine(HOJE + timedelta(days=1), time(8, 0))
+    resultado = executar(db, agora=amanha)[0]
+    assert resultado.status == "enviado" and resultado.tentativas == 1
+    assert capsys.readouterr().out.count("[E-MAIL") == 1
+
+
+def test_erro_de_cada_tentativa_e_gravado(client, db, monkeypatch):
+    montar(client, db)
+    quebrar_o_envio(monkeypatch, "primeiro erro")
+    executar(db, agora=em(0))
+    quebrar_o_envio(monkeypatch, "segundo erro")
+    executar(db, agora=em(15))
+    db.expire_all()
+    assert [r.erro for r in db.query(EnvioEmail).order_by(EnvioEmail.id)] == [
+        "ConnectionError: primeiro erro", "ConnectionError: segundo erro"]
+
+
+def test_erro_muito_longo_e_cortado(client, db, monkeypatch):
+    montar(client, db)
+    quebrar_o_envio(monkeypatch, "x" * 5000)
+    executar(db)
+    db.expire_all()
+    assert len(db.query(EnvioEmail).one().erro) == 1000
+
+
+def test_falha_de_uma_horta_nao_atrapalha_a_outra(client, db, monkeypatch):
+    admin, horta, rep, especie = montar(client, db)
+    outra = criar_horta_no_banco(db, admin, nome="Outra", notificacao_email=True)
+    registrar(client, admin, especie, outra, data_plantio=dia(-1))
+    chamadas = []
+
+    def so_a_primeira_quebra(destinatarios, assunto, corpo):
+        chamadas.append(assunto)
+        if "Horta Comunitária" in assunto:
+            raise ConnectionError("fora do ar")
+
+    monkeypatch.setattr(envio, "enviar_email", so_a_primeira_quebra)
+    status = {r.horta_nome: r.status for r in executar(db)}
+    assert status == {"Horta Comunitária": "falhou", "Outra": "enviado"}
+
+
+def test_falha_final_vai_para_o_log(client, db, monkeypatch, caplog):
+    montar(client, db)
+    quebrar_o_envio(monkeypatch, "fora do ar")
+    with caplog.at_level("ERROR"):
+        for n in range(3):
+            executar(db, agora=em(15 * n))
+    assert "não enviado após 3 tentativas" in caplog.text and "fora do ar" in caplog.text
+
+
+def test_intervalo_e_limite_vem_da_configuracao(client, db, monkeypatch):
+    from backend.app.core.config import get_settings
+    montar(client, db)
+    monkeypatch.setattr(get_settings(), "email_reenvio_intervalo_min", 5)
+    monkeypatch.setattr(get_settings(), "email_reenvio_max_tentativas", 2)
+    quebrar_o_envio(monkeypatch)
+    assert executar(db, agora=em(0))[0].proxima_tentativa == em(5)
+    assert executar(db, agora=em(5))[0].status == "falha_definitiva"
+    assert executar(db, agora=em(10))[0].status == "limite_de_tentativas"
 
 
 def test_modo_smtp_ainda_nao_implementado_nao_conta_como_falha(client, db, monkeypatch):

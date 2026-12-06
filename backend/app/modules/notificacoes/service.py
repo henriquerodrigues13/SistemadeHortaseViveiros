@@ -1,9 +1,15 @@
-"""Resumo diário por e-mail (RF21).
+"""Resumo diário por e-mail (RF21) e reenvio em caso de falha (RNF09).
 
 `executar_resumo_diario` é a função que o agendador chama (por exemplo, a cada
 poucos minutos). Ela só envia depois da hora configurada, só para hortas com a
 notificação ligada e no máximo uma vez por dia por horta.
+
+Se o envio falhar, uma nova tentativa só acontece depois do intervalo
+configurado (EMAIL_REENVIO_INTERVALO_MIN, 15 min) e até o máximo de tentativas
+(EMAIL_REENVIO_MAX_TENTATIVAS, 3, contando a primeira). A última falha fica
+registrada com o erro e nenhuma outra tentativa é feita naquele dia.
 """
+import logging
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
@@ -18,8 +24,14 @@ from backend.app.modules.usuarios.models import PERFIL_RESPONSAVEL, Usuario
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
+logger = logging.getLogger(__name__)
+
+# Status gravados em EnvioEmail
 STATUS_ENVIADO = "enviado"
-STATUS_FALHOU = "falhou"
+STATUS_FALHOU = "falhou"  # falhou, mas ainda haverá nova tentativa
+STATUS_FALHA_DEFINITIVA = "falha_definitiva"  # última tentativa: acabaram as tentativas
+STATUS_DE_FALHA = (STATUS_FALHOU, STATUS_FALHA_DEFINITIVA)
+TAMANHO_MAXIMO_DO_ERRO = 1000
 
 # Resultado de cada horta numa execução
 ENVIADO = "enviado"
@@ -28,6 +40,7 @@ JA_ENVIADO = "ja_enviado"
 SEM_PENDENCIAS = "sem_pendencias"
 SEM_DESTINATARIO = "sem_destinatario"
 LIMITE_DE_TENTATIVAS = "limite_de_tentativas"
+AGUARDANDO_REENVIO = "aguardando_reenvio"
 
 
 @dataclass
@@ -38,6 +51,9 @@ class ResultadoResumo:
     destinatarios: list[str] = field(default_factory=list)
     tarefas_do_dia: int = 0
     atrasados: int = 0
+    tentativas: int = 0
+    erro: str | None = None
+    proxima_tentativa: datetime | None = None
 
 
 def hora_configurada() -> time:
@@ -87,27 +103,47 @@ def coletar_pendencias(
     return tarefas, atrasados
 
 
-def _contar_envios(db: Session, horta_id: int, dia: date, status: str) -> int:
+def _envios_do_dia(db: Session, horta_id: int, dia: date, status: tuple[str, ...]):
     inicio = datetime.combine(dia, time.min)
-    return db.scalar(
-        select(func.count()).select_from(EnvioEmail).where(
+    return (
+        select(EnvioEmail)
+        .where(
             EnvioEmail.horta_id == horta_id,
-            EnvioEmail.status == status,
+            EnvioEmail.status.in_(status),
             EnvioEmail.data_hora >= inicio,
             EnvioEmail.data_hora < inicio + timedelta(days=1),
         )
     )
 
 
+def _contar_envios(db: Session, horta_id: int, dia: date, status: tuple[str, ...]) -> int:
+    consulta = _envios_do_dia(db, horta_id, dia, status).subquery()
+    return db.scalar(select(func.count()).select_from(consulta))
+
+
+def _ultima_falha(db: Session, horta_id: int, dia: date) -> EnvioEmail | None:
+    return db.scalars(
+        _envios_do_dia(db, horta_id, dia, STATUS_DE_FALHA)
+        .order_by(EnvioEmail.data_hora.desc(), EnvioEmail.id.desc())
+        .limit(1)
+    ).first()
+
+
 def ja_enviado_hoje(db: Session, horta_id: int, dia: date) -> bool:
-    return _contar_envios(db, horta_id, dia, STATUS_ENVIADO) > 0
+    return _contar_envios(db, horta_id, dia, (STATUS_ENVIADO,)) > 0
 
 
 def _registrar_envio(db: Session, horta_id: int, agora: datetime, status: str,
-                     tentativas: int) -> None:
+                     tentativas: int, erro: str | None = None) -> None:
     db.add(EnvioEmail(horta_id=horta_id, data_hora=agora, status=status,
-                      numero_tentativas=tentativas))
+                      numero_tentativas=tentativas, erro=erro))
     db.commit()
+
+
+def descrever_erro(erro: Exception) -> str:
+    """Texto do erro como é gravado: 'TipoDoErro: mensagem'."""
+    texto = f"{type(erro).__name__}: {erro}".strip()
+    return texto[:TAMANHO_MAXIMO_DO_ERRO]
 
 
 def enviar_resumo_da_horta(db: Session, horta: Horta, agora: datetime) -> ResultadoResumo:
@@ -118,10 +154,19 @@ def enviar_resumo_da_horta(db: Session, horta: Horta, agora: datetime) -> Result
         resultado.status = JA_ENVIADO
         return resultado
 
-    falhas = _contar_envios(db, horta.id, hoje, STATUS_FALHOU)
-    if falhas >= get_settings().email_reenvio_max_tentativas:
+    configuracao = get_settings()
+    falhas = _contar_envios(db, horta.id, hoje, STATUS_DE_FALHA)
+    resultado.tentativas = falhas
+    if falhas >= configuracao.email_reenvio_max_tentativas:
         resultado.status = LIMITE_DE_TENTATIVAS
         return resultado
+    if falhas > 0:
+        ultima = _ultima_falha(db, horta.id, hoje)
+        liberada_em = ultima.data_hora + timedelta(minutes=configuracao.email_reenvio_intervalo_min)
+        if agora < liberada_em:
+            resultado.status = AGUARDANDO_REENVIO
+            resultado.proxima_tentativa = liberada_em
+            return resultado
 
     tarefas, atrasados = coletar_pendencias(db, horta, hoje)
     resultado.tarefas_do_dia, resultado.atrasados = len(tarefas), len(atrasados)
@@ -135,16 +180,34 @@ def enviar_resumo_da_horta(db: Session, horta: Horta, agora: datetime) -> Result
         return resultado
 
     assunto, corpo = montar_resumo_diario(horta.nome, hoje, tarefas, atrasados)
+    tentativa = falhas + 1
+    resultado.tentativas = tentativa
     try:
         envio.enviar_email(resultado.destinatarios, assunto, corpo)
     except NotImplementedError:
         raise  # modo de envio ainda não existe: não é uma falha de entrega
-    except Exception:
-        _registrar_envio(db, horta.id, agora, STATUS_FALHOU, falhas + 1)
-        resultado.status = FALHOU
+    except Exception as erro:
+        resultado.erro = descrever_erro(erro)
+        definitiva = tentativa >= configuracao.email_reenvio_max_tentativas
+        _registrar_envio(
+            db, horta.id, agora,
+            STATUS_FALHA_DEFINITIVA if definitiva else STATUS_FALHOU,
+            tentativa, resultado.erro,
+        )
+        if definitiva:
+            resultado.status = STATUS_FALHA_DEFINITIVA
+            logger.error("Resumo diário da horta %s não enviado após %s tentativas: %s",
+                         horta.nome, tentativa, resultado.erro)
+        else:
+            resultado.status = FALHOU
+            resultado.proxima_tentativa = agora + timedelta(
+                minutes=configuracao.email_reenvio_intervalo_min)
+            logger.warning("Falha ao enviar o resumo da horta %s (tentativa %s de %s): %s",
+                           horta.nome, tentativa, configuracao.email_reenvio_max_tentativas,
+                           resultado.erro)
         return resultado
 
-    _registrar_envio(db, horta.id, agora, STATUS_ENVIADO, falhas + 1)
+    _registrar_envio(db, horta.id, agora, STATUS_ENVIADO, tentativa)
     resultado.status = ENVIADO
     return resultado
 
