@@ -10,6 +10,11 @@ class PlantioEntrada(BaseModel):
     quantidade: int = Field(gt=0)
 
 
+class PlantioAtualizacao(BaseModel):
+    quantidade: int | None = Field(default=None, gt=0)
+    data_plantio: date | None = None
+
+
 class IrrigacaoResposta(BaseModel):
     id: int
     data_prevista: date
