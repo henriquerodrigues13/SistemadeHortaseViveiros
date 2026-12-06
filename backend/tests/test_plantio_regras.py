@@ -193,3 +193,32 @@ def test_recalculo_sem_existentes_cria_tudo():
 def test_recalculo_datas_invalidas():
     with pytest.raises(ValueError):
         recalcular_irrigacoes([], D, D - timedelta(days=1), "media")
+
+
+# ---------- RF16, RF17: classificação do alerta ----------
+
+def test_alerta_atrasado_com_texto_no_plural_e_no_singular():
+    from backend.app.modules.plantios.regras import classificar_alerta
+    dois = classificar_alerta(HOJE - timedelta(days=2), HOJE)
+    assert (dois.urgencia, dois.texto, dois.dias) == ("atrasado", "Atrasado há 2 dias", -2)
+    um = classificar_alerta(HOJE - timedelta(days=1), HOJE)
+    assert (um.urgencia, um.texto, um.dias) == ("atrasado", "Atrasado há 1 dia", -1)
+
+
+def test_alerta_hoje_e_amanha():
+    from backend.app.modules.plantios.regras import classificar_alerta
+    hoje = classificar_alerta(HOJE, HOJE)
+    assert (hoje.urgencia, hoje.texto, hoje.dias) == ("hoje", "Hoje", 0)
+    amanha = classificar_alerta(HOJE + timedelta(days=1), HOJE)
+    assert (amanha.urgencia, amanha.texto, amanha.dias) == ("amanha", "Amanhã", 1)
+
+
+def test_sem_alerta_quando_falta_mais_de_um_dia():
+    from backend.app.modules.plantios.regras import classificar_alerta
+    assert classificar_alerta(HOJE + timedelta(days=2), HOJE) is None
+    assert classificar_alerta(HOJE + timedelta(days=30), HOJE) is None
+
+
+def test_atraso_grande():
+    from backend.app.modules.plantios.regras import classificar_alerta
+    assert classificar_alerta(HOJE - timedelta(days=45), HOJE).texto == "Atrasado há 45 dias"

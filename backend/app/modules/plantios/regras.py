@@ -124,3 +124,36 @@ def recalcular_irrigacoes(
 
     criar = [p for p in novo if p not in cobertas]
     return PlanoRecalculo(manter=manter, remover=remover, criar=criar)
+
+
+# ---------- RF16, RF17: alertas do painel ----------
+
+JANELA_DO_ALERTA_DIAS = 1  # alerta a partir de 1 dia antes da data prevista
+
+Urgencia = Literal["atrasado", "hoje", "amanha"]
+
+
+@dataclass(frozen=True)
+class ClassificacaoAlerta:
+    urgencia: Urgencia
+    texto: str
+    dias: int  # negativo = atrasado; 0 = hoje; 1 = amanhã
+
+
+def classificar_alerta(data_prevista: date, hoje: date) -> ClassificacaoAlerta | None:
+    """Urgência e texto de uma irrigação ou colheita ainda não feita.
+
+    Devolve None quando ainda está longe (mais de 1 dia). Atrasado é o que já
+    passou da data; "hoje" e "amanhã" são os que estão a até 1 dia.
+    """
+    dias = (data_prevista - hoje).days
+    if dias < 0:
+        atraso = -dias
+        return ClassificacaoAlerta(
+            "atrasado", f"Atrasado há {atraso} dia{'s' if atraso > 1 else ''}", dias
+        )
+    if dias == 0:
+        return ClassificacaoAlerta("hoje", "Hoje", 0)
+    if dias <= JANELA_DO_ALERTA_DIAS:
+        return ClassificacaoAlerta("amanha", "Amanhã", dias)
+    return None
