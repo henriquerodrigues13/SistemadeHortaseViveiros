@@ -5,6 +5,7 @@ from backend.app.core.database import SessionLocal
 from backend.app.modules.auth.router import router as auth_router
 from backend.app.modules.hortas.router import router as hortas_router
 from backend.app.modules.usuarios.router import router as responsavel_router
+from backend.app.modules.especies.router import router as especies_router
 from backend.app.core.config import get_settings
 from backend.app.core.deps import get_usuario_atual
 from backend.app.core.exceptions import *
@@ -23,6 +24,7 @@ registrar_handlers(app)
 app.include_router(auth_router)
 app.include_router(hortas_router, dependencies=[Depends(get_usuario_atual)])
 app.include_router(responsavel_router, dependencies=[Depends(get_usuario_atual)])
+app.include_router(especies_router, dependencies=[Depends(get_usuario_atual)])
 
 app.add_middleware(
     CORSMiddleware,

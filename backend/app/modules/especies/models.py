@@ -1,9 +1,8 @@
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, Integer, String
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-
 from backend.app.core.database import Base
+from sqlalchemy import Boolean, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 if TYPE_CHECKING:
     from backend.app.modules.plantios.models import Plantio
@@ -19,7 +18,11 @@ class Especie(Base):
     tipo: Mapped[str] = mapped_column(String(30), nullable=False)
     ciclo_dias: Mapped[int] = mapped_column(Integer, nullable=False)
     intervalo_irrigacao_dias: Mapped[int] = mapped_column(Integer, nullable=False)
+    necessidade_agua: Mapped[str] = mapped_column(
+        String(30), nullable=False, server_default="media"
+    )
     necessidade_luz: Mapped[str] = mapped_column(String(30), nullable=False)
+    dicas_cultivo: Mapped[str | None] = mapped_column(Text)
     ativo: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     plantios: Mapped[list["Plantio"]] = relationship(back_populates="especie")

@@ -1,0 +1,178 @@
+from datetime import date
+
+from backend.app.modules.especies.models import Especie
+from backend.app.modules.plantios.models import Plantio
+from backend.app.modules.usuarios.models import PERFIL_ADMIN, PERFIL_RESPONSAVEL, PERFIL_ROOT
+from backend.tests.test_responsaveis import admin_e_horta, cabecalho, criar_usuario
+
+
+def dados(**alteracoes):
+    return {
+        "nome_popular": "Alface",
+        "nome_cientifico": "Lactuca sativa",
+        "tipo": "hortalica",
+        "ciclo_dias": 45,
+        "necessidade_agua": "media",
+        "intervalo_irrigacao_dias": 2,
+        "necessidade_luz": "meia_sombra",
+        "dicas_cultivo": "Prefere solo úmido.",
+        **alteracoes,
+    }
+
+
+def criar(client, usuario, **alteracoes):
+    return client.post("/especies", json=dados(**alteracoes), headers=cabecalho(usuario))
+
+
+def com_plantio(db, especie, horta):
+    db.add(Plantio(data_plantio=date(2026, 1, 1), quantidade=5,
+                   data_prevista_colheita=date(2026, 3, 1), situacao="em andamento",
+                   especie_id=especie.id, horta_id=horta.id))
+    db.commit()
+
+
+# ---------- cadastro ----------
+
+def test_root_e_admin_cadastram_com_todos_os_campos(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    admin = criar_usuario(db, PERFIL_ADMIN)
+    r = criar(client, root)
+    assert r.status_code == 201
+    corpo = r.json()
+    assert corpo["ativo"] is True and corpo["necessidade_agua"] == "media"
+    assert corpo["dicas_cultivo"] == "Prefere solo úmido."
+    assert criar(client, admin, nome_popular="Rúcula").status_code == 201
+
+
+def test_responsavel_nao_cadastra(client, db):
+    admin, horta = admin_e_horta(db)
+    rep = criar_usuario(db, PERFIL_RESPONSAVEL, horta_id=horta.id)
+    assert criar(client, rep).status_code == 403
+
+
+def test_nome_repetido_sem_diferenciar_maiusculas_409(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    criar(client, root)
+    r = criar(client, root, nome_popular="  ALFACE ")
+    assert r.status_code == 409
+    assert r.json()["codigo"] == "CONFLITO" and r.json()["campo"] == "nome_popular"
+    assert db.query(Especie).count() == 1
+
+
+def test_validacoes_de_campos(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    for ruim in ({"ciclo_dias": 0}, {"intervalo_irrigacao_dias": -1},
+                 {"tipo": "mineral"}, {"necessidade_agua": "muita"},
+                 {"necessidade_luz": "lua"}, {"nome_popular": "A"}):
+        assert criar(client, root, **ruim).status_code == 422, ruim
+
+
+def test_opcionais_podem_faltar(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    corpo = dados()
+    del corpo["nome_cientifico"], corpo["dicas_cultivo"]
+    r = client.post("/especies", json=corpo, headers=cabecalho(root))
+    assert r.status_code == 201 and r.json()["nome_cientifico"] is None
+
+
+def test_sem_token_401(client, db):
+    assert client.get("/especies").status_code == 401
+
+
+# ---------- listar e obter ----------
+
+def test_qualquer_perfil_lista_e_obtem(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    admin, horta = admin_e_horta(db)
+    rep = criar_usuario(db, PERFIL_RESPONSAVEL, horta_id=horta.id)
+    especie_id = criar(client, root).json()["id"]
+    assert len(client.get("/especies", headers=cabecalho(rep)).json()) == 1
+    assert client.get(f"/especies/{especie_id}", headers=cabecalho(rep)).status_code == 200
+    assert client.get("/especies/999", headers=cabecalho(rep)).status_code == 404
+
+
+def test_lista_esconde_inativas_por_padrao(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    especie_id = criar(client, root).json()["id"]
+    client.patch(f"/especies/{especie_id}/inativar", headers=cabecalho(root))
+    assert client.get("/especies", headers=cabecalho(root)).json() == []
+    todas = client.get("/especies?incluir_inativas=true", headers=cabecalho(root)).json()
+    assert len(todas) == 1 and todas[0]["ativo"] is False
+
+
+# ---------- edição ----------
+
+def test_edita_campos(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    especie_id = criar(client, root).json()["id"]
+    r = client.put(f"/especies/{especie_id}", headers=cabecalho(root),
+                   json={"ciclo_dias": 60, "necessidade_agua": "alta"})
+    assert r.status_code == 200
+    assert r.json()["ciclo_dias"] == 60 and r.json()["necessidade_agua"] == "alta"
+    assert r.json()["nome_popular"] == "Alface"
+
+
+def test_edicao_pode_limpar_dicas_mas_nao_campos_obrigatorios(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    especie_id = criar(client, root).json()["id"]
+    r = client.put(f"/especies/{especie_id}", headers=cabecalho(root),
+                   json={"dicas_cultivo": None, "ciclo_dias": None})
+    assert r.json()["dicas_cultivo"] is None and r.json()["ciclo_dias"] == 45
+
+
+def test_edicao_nao_pode_repetir_nome_de_outra(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    criar(client, root)
+    outra = criar(client, root, nome_popular="Rúcula").json()["id"]
+    r = client.put(f"/especies/{outra}", json={"nome_popular": "alface"}, headers=cabecalho(root))
+    assert r.status_code == 409
+
+
+def test_edicao_pode_manter_o_proprio_nome_trocando_maiusculas(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    especie_id = criar(client, root).json()["id"]
+    r = client.put(f"/especies/{especie_id}", json={"nome_popular": "ALFACE"}, headers=cabecalho(root))
+    assert r.status_code == 200 and r.json()["nome_popular"] == "ALFACE"
+
+
+def test_responsavel_nao_edita(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    admin, horta = admin_e_horta(db)
+    rep = criar_usuario(db, PERFIL_RESPONSAVEL, horta_id=horta.id)
+    especie_id = criar(client, root).json()["id"]
+    assert client.put(f"/especies/{especie_id}", json={"ciclo_dias": 9},
+                      headers=cabecalho(rep)).status_code == 403
+
+
+def test_edita_inexistente_404(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    assert client.put("/especies/999", json={"ciclo_dias": 9}, headers=cabecalho(root)).status_code == 404
+
+
+def test_reativar_pela_edicao(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    especie_id = criar(client, root).json()["id"]
+    client.patch(f"/especies/{especie_id}/inativar", headers=cabecalho(root))
+    r = client.put(f"/especies/{especie_id}", json={"ativo": True}, headers=cabecalho(root))
+    assert r.json()["ativo"] is True
+
+
+# ---------- exclusão (RNF04) ----------
+
+def test_exclui_especie_sem_plantio(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    especie_id = criar(client, root).json()["id"]
+    assert client.delete(f"/especies/{especie_id}", headers=cabecalho(root)).status_code == 204
+    assert db.query(Especie).count() == 0
+
+
+def test_nao_exclui_especie_com_plantio_e_sugere_inativar(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    admin, horta = admin_e_horta(db)
+    especie_id = criar(client, root).json()["id"]
+    com_plantio(db, db.get(Especie, especie_id), horta)
+    r = client.delete(f"/especies/{especie_id}", headers=cabecalho(root))
+    assert r.status_code == 422 and r.json()["codigo"] == "REGRA_DE_NEGOCIO"
+    assert "Inative" in r.json()["mensagem"]
+    assert db.query(Especie).count() == 1
+    assert client.patch(f"/especies/{especie_id}/inativar", headers=cabecalho(root)).status_code == 200
