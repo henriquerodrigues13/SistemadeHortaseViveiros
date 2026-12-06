@@ -12,21 +12,21 @@ router = APIRouter(prefix="/plantios", tags=["Plantios"])
 def registrar(dados: PlantioEntrada, db: Session = Depends(get_db),
               usuario: Usuario = Depends(get_usuario_atual)):
     plantio = service.registrar_plantio(db, usuario, dados)
-    return service.montar_resposta(db, plantio)
+    return service.montar_resposta(db, plantio, usuario)
 
 
 @router.get("/{plantio_id}", response_model=PlantioResposta)
 def obter(plantio_id: int, db: Session = Depends(get_db),
           usuario: Usuario = Depends(get_usuario_atual)):
     plantio = service.obter_plantio(db, usuario, plantio_id)
-    return service.montar_resposta(db, plantio)
+    return service.montar_resposta(db, plantio, usuario)
 
 
 @router.patch("/{plantio_id}", response_model=PlantioResposta)
 def atualizar(plantio_id: int, dados: PlantioAtualizacao, db: Session = Depends(get_db),
               usuario: Usuario = Depends(get_usuario_atual)):
     plantio = service.atualizar_plantio(db, usuario, plantio_id, dados)
-    return service.montar_resposta(db, plantio)
+    return service.montar_resposta(db, plantio, usuario)
 
 
 @router.delete("/{plantio_id}", status_code=status.HTTP_204_NO_CONTENT)

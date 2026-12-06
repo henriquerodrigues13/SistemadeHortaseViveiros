@@ -2,6 +2,7 @@ from datetime import date
 
 from backend.app.core.exceptions import NaoEncontrado, RegraViolada
 from backend.app.core.permissoes import garantir_acesso_horta
+from backend.app.core.privacidade import identificar_autor
 from backend.app.modules.hortas.models import Horta
 from backend.app.modules.plantios.models import SITUACAO_COLHIDO, Irrigacao, Plantio
 from backend.app.modules.plantios.regras import status_irrigacao
@@ -87,7 +88,10 @@ def cronograma_da_horta(
                 turno=irrigacao.turno,
                 status=status_irrigacao(irrigacao.data_prevista, irrigacao.data_realizada, hoje),
                 data_realizada=irrigacao.data_realizada,
-                usuario_nome=irrigacao.usuario.nome if irrigacao.usuario else None,
+                usuario_nome=identificar_autor(
+                    usuario, irrigacao.usuario_id,
+                    irrigacao.usuario.nome if irrigacao.usuario else None,
+                )[1],
             ),
             irrigacao.id,
         ))

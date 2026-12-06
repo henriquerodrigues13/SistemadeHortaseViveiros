@@ -2,6 +2,7 @@ from datetime import date
 
 from backend.app.core.exceptions import NaoEncontrado, RegraViolada
 from backend.app.core.permissoes import garantir_acesso_horta
+from backend.app.core.privacidade import identificar_autor
 from backend.app.modules.especies.models import Especie
 from backend.app.modules.hortas.models import TIPO_VIVEIRO, Horta
 from backend.app.modules.usuarios.models import PERFIL_ADMIN, PERFIL_RESPONSAVEL, Usuario
@@ -224,16 +225,20 @@ def historico_do_lote(db: Session, usuario: Usuario, lote_id: int) -> list[Movim
     cronologico = []
     for m in movimentacoes:
         saldo -= m.quantidade
+        autor_id, autor_nome = identificar_autor(
+            usuario, m.usuario_id, m.usuario.nome if m.usuario else None
+        )
         cronologico.append(MovimentacaoResposta(
             id=m.id,
             lote_mudas_id=m.lote_mudas_id,
             tipo=m.tipo_movimentacao,
             quantidade=m.quantidade,
             data=m.data,
-            destinatario=m.destinatario,
+            # nome de quem recebeu: dado pessoal, só para o autor da doação e administradores
+            destinatario=m.destinatario if autor_id is not None else None,
             plantio_id=m.plantio_id,
-            usuario_id=m.usuario_id,
-            usuario_nome=m.usuario.nome if m.usuario else None,
+            usuario_id=autor_id,
+            usuario_nome=autor_nome,
             saldo_apos=saldo,
         ))
     return list(reversed(cronologico))

@@ -26,8 +26,8 @@ class ColheitaResposta(BaseModel):
     unidade: str
     data: date
     destino: str
-    usuario_id: int
-    usuario_nome: str
+    usuario_id: int | None = None  # só aparece para quem pode ver (privacidade)
+    usuario_nome: str | None = None
     situacao_plantio: str
 
 

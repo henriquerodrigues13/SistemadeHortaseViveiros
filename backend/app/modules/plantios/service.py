@@ -2,6 +2,7 @@ from datetime import date
 
 from backend.app.core.exceptions import AcessoNegado, Conflito, NaoEncontrado, RegraViolada
 from backend.app.core.permissoes import garantir_acesso_horta
+from backend.app.core.privacidade import identificar_autor
 from backend.app.modules.auditoria.service import (
     ENTIDADE_IRRIGACAO,
     ENTIDADE_PLANTIO,
@@ -218,15 +219,21 @@ def remover_plantio(db: Session, usuario: Usuario, plantio_id: int) -> None:
     db.commit()
 
 
-def montar_irrigacao(irrigacao: Irrigacao, hoje: date | None = None) -> IrrigacaoResposta:
+def montar_irrigacao(
+    irrigacao: Irrigacao, visualizador: Usuario, hoje: date | None = None
+) -> IrrigacaoResposta:
     hoje = hoje or date.today()
+    autor_id, autor_nome = identificar_autor(
+        visualizador, irrigacao.usuario_id,
+        irrigacao.usuario.nome if irrigacao.usuario else None,
+    )
     return IrrigacaoResposta(
         id=irrigacao.id,
         data_prevista=irrigacao.data_prevista,
         turno=irrigacao.turno,
         data_realizada=irrigacao.data_realizada,
-        usuario_id=irrigacao.usuario_id,
-        usuario_nome=irrigacao.usuario.nome if irrigacao.usuario else None,
+        usuario_id=autor_id,
+        usuario_nome=autor_nome,
         status=status_irrigacao(irrigacao.data_prevista, irrigacao.data_realizada, hoje),
     )
 
@@ -334,8 +341,12 @@ def historico_irrigacoes(
     if data_fim is not None:
         consulta = consulta.where(Irrigacao.data_realizada <= data_fim)
 
-    return [
-        HistoricoIrrigacao(
+    historico = []
+    for i in db.scalars(consulta).unique().all():
+        autor_id, autor_nome = identificar_autor(
+            usuario, i.usuario_id, i.usuario.nome if i.usuario else None
+        )
+        historico.append(HistoricoIrrigacao(
             irrigacao_id=i.id,
             plantio_id=i.plantio_id,
             especie_id=i.plantio.especie_id,
@@ -343,14 +354,15 @@ def historico_irrigacoes(
             data_prevista=i.data_prevista,
             turno=i.turno,
             data_realizada=i.data_realizada,
-            usuario_id=i.usuario_id,
-            usuario_nome=i.usuario.nome if i.usuario else None,
-        )
-        for i in db.scalars(consulta).unique().all()
-    ]
+            usuario_id=autor_id,
+            usuario_nome=autor_nome,
+        ))
+    return historico
 
 
-def montar_resposta(db: Session, plantio: Plantio, hoje: date | None = None) -> PlantioResposta:
+def montar_resposta(
+    db: Session, plantio: Plantio, visualizador: Usuario, hoje: date | None = None
+) -> PlantioResposta:
     hoje = hoje or date.today()
     irrigacoes = db.scalars(
         select(Irrigacao)
@@ -366,7 +378,7 @@ def montar_resposta(db: Session, plantio: Plantio, hoje: date | None = None) -> 
         data_prevista_colheita=plantio.data_prevista_colheita,
         situacao=plantio.situacao,
         irrigacoes=[
-            montar_irrigacao(i, hoje)
+            montar_irrigacao(i, visualizador, hoje)
             for i in irrigacoes
         ],
     )

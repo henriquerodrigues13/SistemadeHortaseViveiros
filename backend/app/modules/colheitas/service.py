@@ -2,6 +2,7 @@ from datetime import date
 
 from backend.app.core.exceptions import NaoEncontrado, RegraViolada
 from backend.app.core.permissoes import garantir_acesso_horta
+from backend.app.core.privacidade import identificar_autor
 from backend.app.modules.auditoria.service import (
     ENTIDADE_PLANTIO,
     OPERACAO_ALTERAR,
@@ -85,7 +86,10 @@ def listar_colheitas(db: Session, usuario: Usuario, plantio_id: int) -> list[Col
     ).unique().all())
 
 
-def montar_resposta(colheita: Colheita) -> ColheitaResposta:
+def montar_resposta(colheita: Colheita, visualizador: Usuario) -> ColheitaResposta:
+    autor_id, autor_nome = identificar_autor(
+        visualizador, colheita.usuario_id, colheita.usuario.nome
+    )
     return ColheitaResposta(
         id=colheita.id,
         plantio_id=colheita.plantio_id,
@@ -93,8 +97,8 @@ def montar_resposta(colheita: Colheita) -> ColheitaResposta:
         unidade=colheita.unidade,
         data=colheita.data,
         destino=colheita.destino,
-        usuario_id=colheita.usuario_id,
-        usuario_nome=colheita.usuario.nome,
+        usuario_id=autor_id,
+        usuario_nome=autor_nome,
         situacao_plantio=colheita.plantio.situacao,
     )
 

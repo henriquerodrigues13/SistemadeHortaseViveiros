@@ -20,14 +20,14 @@ def registrar(irrigacao_id: int, dados: IrrigacaoRegistro | None = None,
               db: Session = Depends(get_db), usuario: Usuario = Depends(get_usuario_atual)):
     data = dados.data_realizada if dados else None
     irrigacao = service.registrar_irrigacao(db, usuario, irrigacao_id, data)
-    return service.montar_irrigacao(irrigacao)
+    return service.montar_irrigacao(irrigacao, usuario)
 
 
 @router.delete("/{irrigacao_id}/realizar", response_model=IrrigacaoResposta)
 def desfazer(irrigacao_id: int, db: Session = Depends(get_db),
              usuario: Usuario = Depends(get_usuario_atual)):
     irrigacao = service.desfazer_irrigacao(db, usuario, irrigacao_id)
-    return service.montar_irrigacao(irrigacao)
+    return service.montar_irrigacao(irrigacao, usuario)
 
 
 # Fica em /hortas/{id}/irrigacoes, mas é das irrigações; por isso mora neste arquivo.
