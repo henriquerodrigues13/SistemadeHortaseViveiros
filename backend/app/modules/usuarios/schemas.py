@@ -19,4 +19,11 @@ class ResponsavelResposta(BaseModel):
     email: EmailStr
     telefone: str | None = None
     tipo_perfil: str
-    horta_id: int
+    horta_id: int | None = None
+    ativo: bool = True
+
+class ResponsavelAtualizacao(BaseModel):
+    nome: str | None = Field(default= None, min_length=2, max_length=100)
+    telefone: str | None = None
+    horta_id: int | None = None
+    ativo: bool | None = None

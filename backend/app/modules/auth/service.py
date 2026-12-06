@@ -19,4 +19,7 @@ def autenticar(db: Session, dados: LoginEntrada) -> str:
     if usuario is None or not verificar_senha(dados.senha, usuario.senha):
         raise NaoAutenticado("E-mail ou senha incorretos.")
 
+    if not usuario.ativo:
+        raise NaoAutenticado("Usuário inativo. Procure o administrador.")
+
     return criar_token_acesso(usuario.id)
