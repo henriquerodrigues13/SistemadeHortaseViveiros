@@ -20,6 +20,7 @@ from backend.app.modules.plantios.regras import (
     status_irrigacao,
 )
 from backend.app.modules.plantios.schemas import (
+    HistoricoIrrigacao,
     IrrigacaoResposta,
     PlantioAtualizacao,
     PlantioEntrada,
@@ -27,7 +28,7 @@ from backend.app.modules.plantios.schemas import (
 )
 from backend.app.modules.usuarios.models import PERFIL_ADMIN, PERFIL_ROOT, Usuario
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 
 def registrar_plantio(db: Session, usuario: Usuario, dados: PlantioEntrada) -> Plantio:
@@ -230,6 +231,59 @@ def desfazer_irrigacao(db: Session, usuario: Usuario, irrigacao_id: int) -> Irri
     db.commit()
     db.refresh(irrigacao)
     return irrigacao
+
+
+def historico_irrigacoes(
+    db: Session,
+    usuario: Usuario,
+    horta_id: int,
+    data_inicio: date | None = None,
+    data_fim: date | None = None,
+) -> list[HistoricoIrrigacao]:
+    """Irrigações realizadas na horta, da mais recente para a mais antiga.
+
+    O período filtra pela data em que a irrigação foi realizada, com os dois
+    extremos incluídos. Sem período, devolve todo o histórico.
+    """
+    horta = db.get(Horta, horta_id)
+    if horta is None:
+        raise NaoEncontrado("Horta não encontrada.")
+    garantir_acesso_horta(usuario, horta)
+    if data_inicio is not None and data_fim is not None and data_inicio > data_fim:
+        raise RegraViolada(
+            "A data inicial não pode ser depois da data final.", campo="data_inicio"
+        )
+
+    consulta = (
+        select(Irrigacao)
+        .join(Plantio, Plantio.id == Irrigacao.plantio_id)
+        .where(Plantio.horta_id == horta.id)
+        .where(Irrigacao.data_realizada.is_not(None))
+        .options(
+            joinedload(Irrigacao.usuario),
+            joinedload(Irrigacao.plantio).joinedload(Plantio.especie),
+        )
+        .order_by(Irrigacao.data_realizada.desc(), Irrigacao.id.desc())
+    )
+    if data_inicio is not None:
+        consulta = consulta.where(Irrigacao.data_realizada >= data_inicio)
+    if data_fim is not None:
+        consulta = consulta.where(Irrigacao.data_realizada <= data_fim)
+
+    return [
+        HistoricoIrrigacao(
+            irrigacao_id=i.id,
+            plantio_id=i.plantio_id,
+            especie_id=i.plantio.especie_id,
+            especie_nome=i.plantio.especie.nome_popular,
+            data_prevista=i.data_prevista,
+            turno=i.turno,
+            data_realizada=i.data_realizada,
+            usuario_id=i.usuario_id,
+            usuario_nome=i.usuario.nome if i.usuario else None,
+        )
+        for i in db.scalars(consulta).unique().all()
+    ]
 
 
 def montar_resposta(db: Session, plantio: Plantio, hoje: date | None = None) -> PlantioResposta:

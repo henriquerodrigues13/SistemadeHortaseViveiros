@@ -41,3 +41,15 @@ class PlantioResposta(BaseModel):
     data_prevista_colheita: date
     situacao: str
     irrigacoes: list[IrrigacaoResposta] = []
+
+
+class HistoricoIrrigacao(BaseModel):
+    irrigacao_id: int
+    plantio_id: int
+    especie_id: int
+    especie_nome: str
+    data_prevista: date
+    turno: str
+    data_realizada: date
+    usuario_id: int | None = None
+    usuario_nome: str | None = None
