@@ -1,6 +1,8 @@
 from datetime import date
 
-from pydantic import BaseModel, Field
+from typing import Annotated
+
+from pydantic import BaseModel, Field, StringConstraints
 
 
 class LoteMudasEntrada(BaseModel):
@@ -19,3 +21,26 @@ class LoteMudasResposta(BaseModel):
     quantidade_produzida: int
     saldo: int
     data_producao: date
+
+
+class DoacaoEntrada(BaseModel):
+    quantidade: int = Field(gt=0)
+    # Os espaços das pontas saem antes de medir o tamanho: "   " é recusado.
+    destinatario: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)
+    ]
+    # Se não vier, vale hoje.
+    data: date | None = None
+
+
+class MovimentacaoResposta(BaseModel):
+    id: int
+    lote_mudas_id: int
+    tipo: str  # "plantio" ou "doacao"
+    quantidade: int
+    data: date
+    destinatario: str | None = None
+    plantio_id: int | None = None
+    usuario_id: int | None = None
+    usuario_nome: str | None = None
+    saldo_apos: int  # saldo do lote logo depois desta movimentação

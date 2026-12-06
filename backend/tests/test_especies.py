@@ -321,3 +321,14 @@ def test_busca_rapida_com_muitas_especies(client, db):
     r = buscar(client, root, "especie 19")
     assert time.perf_counter() - inicio < 3
     assert r.status_code == 200 and len(r.json()) == 111
+
+
+def test_nome_popular_so_com_espacos_e_recusado(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    for nome in ("  ", "     ", " a "):
+        r = criar(client, root, nome_popular=nome)
+        assert r.status_code == 422 and r.json()["campo"] == "nome_popular", repr(nome)
+    especie_id = criar(client, root).json()["id"]
+    r = client.put(f"/especies/{especie_id}", json={"nome_popular": "   "}, headers=cabecalho(root))
+    assert r.status_code == 422 and r.json()["campo"] == "nome_popular"
+    assert db.query(Especie).count() == 1

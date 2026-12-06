@@ -1,11 +1,24 @@
-from typing import Literal
+from typing import Annotated, Literal
 
 from backend.app.modules.especies.irrigacao import descricao_frequencia
-from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    computed_field,
+    field_validator,
+)
 
 TipoEspecie = Literal["hortalica", "fruta", "tempero", "medicinal", "arvore", "outro"]
 NivelAgua = Literal["baixa", "media", "alta"]
 NivelLuz = Literal["sol_pleno", "meia_sombra", "sombra"]
+
+
+# Corta os espaços das pontas ANTES de medir o tamanho: um nome só com espaços é recusado.
+NomePopular = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)
+]
 
 
 def _limpar(valor: str | None) -> str | None:
@@ -16,18 +29,13 @@ def _limpar(valor: str | None) -> str | None:
 
 
 class EspecieEntrada(BaseModel):
-    nome_popular: str = Field(min_length=2, max_length=100)
+    nome_popular: NomePopular
     nome_cientifico: str | None = Field(default=None, max_length=150)
     tipo: TipoEspecie
     ciclo_dias: int = Field(gt=0)
     necessidade_agua: NivelAgua
     necessidade_luz: NivelLuz
     dicas_cultivo: str | None = Field(default=None, max_length=2000)
-
-    @field_validator("nome_popular")
-    @classmethod
-    def normalizar_nome(cls, valor: str) -> str:
-        return valor.strip()
 
     @field_validator("nome_cientifico", "dicas_cultivo")
     @classmethod
@@ -36,7 +44,7 @@ class EspecieEntrada(BaseModel):
 
 
 class EspecieAtualizacao(BaseModel):
-    nome_popular: str | None = Field(default=None, min_length=2, max_length=100)
+    nome_popular: NomePopular | None = None
     nome_cientifico: str | None = Field(default=None, max_length=150)
     tipo: TipoEspecie | None = None
     ciclo_dias: int | None = Field(default=None, gt=0)
@@ -44,11 +52,6 @@ class EspecieAtualizacao(BaseModel):
     necessidade_luz: NivelLuz | None = None
     dicas_cultivo: str | None = Field(default=None, max_length=2000)
     ativo: bool | None = None
-
-    @field_validator("nome_popular")
-    @classmethod
-    def normalizar_nome(cls, valor: str | None) -> str | None:
-        return valor.strip() if valor is not None else None
 
     @field_validator("nome_cientifico", "dicas_cultivo")
     @classmethod

@@ -1,11 +1,23 @@
+from datetime import date
+
 from backend.app.core.exceptions import NaoEncontrado, RegraViolada
 from backend.app.core.permissoes import garantir_acesso_horta
 from backend.app.modules.especies.models import Especie
 from backend.app.modules.hortas.models import TIPO_VIVEIRO, Horta
 from backend.app.modules.usuarios.models import PERFIL_ADMIN, PERFIL_RESPONSAVEL, Usuario
-from backend.app.modules.viveiro.models import LoteMudas
-from backend.app.modules.viveiro.schemas import LoteMudasEntrada, LoteMudasResposta
-from sqlalchemy import select
+from backend.app.modules.viveiro.models import (
+    MOVIMENTACAO_DOACAO,
+    MOVIMENTACAO_PLANTIO,
+    LoteMudas,
+    MovimentacaoMudas,
+)
+from backend.app.modules.viveiro.schemas import (
+    DoacaoEntrada,
+    LoteMudasEntrada,
+    LoteMudasResposta,
+    MovimentacaoResposta,
+)
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session, joinedload
 
 
@@ -92,3 +104,136 @@ def montar_resposta(lote: LoteMudas) -> LoteMudasResposta:
         saldo=lote.saldo,
         data_producao=lote.data_producao,
     )
+
+
+# ---------- baixa de estoque (RF23, RF24, RNF11) ----------
+
+def _saldo_insuficiente(lote: LoteMudas, quantidade: int) -> RegraViolada:
+    return RegraViolada(
+        f"Quantidade acima do estoque do lote. Saldo disponível: {lote.saldo}.",
+        campo="quantidade",
+        detalhes={"saldo": lote.saldo, "quantidade_informada": quantidade},
+    )
+
+
+def baixar_estoque(db: Session, lote: LoteMudas, quantidade: int) -> None:
+    """Tira `quantidade` do saldo do lote, sem deixá-lo negativo (RNF11).
+
+    A conta é feita pelo próprio banco, num único UPDATE que só vale se o saldo
+    ainda cobrir a quantidade. Assim, dois pedidos ao mesmo tempo não conseguem
+    passar do estoque. Não faz commit: quem chama decide quando gravar, e se
+    algo falhar depois, a transação inteira é desfeita e o saldo anterior fica.
+    """
+    resultado = db.execute(
+        update(LoteMudas)
+        .where(LoteMudas.id == lote.id, LoteMudas.saldo >= quantidade)
+        .values(saldo=LoteMudas.saldo - quantidade)
+    )
+    db.refresh(lote)
+    if resultado.rowcount != 1:
+        raise _saldo_insuficiente(lote, quantidade)
+
+
+def _garantir_data_depois_da_producao(lote: LoteMudas, data: date) -> None:
+    if data < lote.data_producao:
+        raise RegraViolada(
+            "A data não pode ser anterior à produção do lote "
+            f"({lote.data_producao.isoformat()}).",
+            campo="data",
+        )
+
+
+def registrar_doacao(
+    db: Session, usuario: Usuario, lote_id: int, dados: DoacaoEntrada, hoje: date | None = None
+) -> MovimentacaoMudas:
+    lote = obter_lote(db, usuario, lote_id)
+    data = dados.data or hoje or date.today()
+    _garantir_data_depois_da_producao(lote, data)
+    if dados.quantidade > lote.saldo:
+        raise _saldo_insuficiente(lote, dados.quantidade)
+
+    baixar_estoque(db, lote, dados.quantidade)
+    movimentacao = MovimentacaoMudas(
+        lote_mudas_id=lote.id,
+        tipo_movimentacao=MOVIMENTACAO_DOACAO,
+        quantidade=dados.quantidade,
+        data=data,
+        destinatario=dados.destinatario,
+        usuario_id=usuario.id,
+    )
+    db.add(movimentacao)
+    db.commit()
+    db.refresh(movimentacao)
+    return movimentacao
+
+
+def validar_lote_para_plantio(
+    db: Session, usuario: Usuario, lote_id: int, especie_id: int, data_plantio: date,
+    quantidade: int,
+) -> LoteMudas:
+    """Confere tudo antes de gravar o plantio que vai usar mudas do lote."""
+    lote = db.get(LoteMudas, lote_id)
+    if lote is None:
+        raise NaoEncontrado("Lote de mudas não encontrado.", campo="lote_mudas_id")
+    garantir_acesso_horta(usuario, lote.horta)
+    if lote.especie_id != especie_id:
+        raise RegraViolada(
+            f"O lote é de {lote.especie.nome_popular}, diferente da espécie do plantio.",
+            campo="lote_mudas_id",
+        )
+    if data_plantio < lote.data_producao:
+        raise RegraViolada(
+            "O plantio não pode ser anterior à produção do lote "
+            f"({lote.data_producao.isoformat()}).",
+            campo="data_plantio",
+        )
+    if quantidade > lote.saldo:
+        raise _saldo_insuficiente(lote, quantidade)
+    return lote
+
+
+def baixar_para_plantio(
+    db: Session, usuario: Usuario, lote: LoteMudas, plantio_id: int, quantidade: int,
+    data: date,
+) -> MovimentacaoMudas:
+    """Baixa o estoque e guarda a movimentação. Sem commit (ver `baixar_estoque`)."""
+    baixar_estoque(db, lote, quantidade)
+    movimentacao = MovimentacaoMudas(
+        lote_mudas_id=lote.id,
+        tipo_movimentacao=MOVIMENTACAO_PLANTIO,
+        quantidade=quantidade,
+        data=data,
+        plantio_id=plantio_id,
+        usuario_id=usuario.id,
+    )
+    db.add(movimentacao)
+    return movimentacao
+
+
+def historico_do_lote(db: Session, usuario: Usuario, lote_id: int) -> list[MovimentacaoResposta]:
+    """Movimentações do lote, da mais recente para a mais antiga, com o saldo de cada momento."""
+    lote = obter_lote(db, usuario, lote_id)
+    movimentacoes = db.scalars(
+        select(MovimentacaoMudas)
+        .where(MovimentacaoMudas.lote_mudas_id == lote.id)
+        .options(joinedload(MovimentacaoMudas.usuario))
+        .order_by(MovimentacaoMudas.id)
+    ).unique().all()
+
+    saldo = lote.quantidade_produzida
+    cronologico = []
+    for m in movimentacoes:
+        saldo -= m.quantidade
+        cronologico.append(MovimentacaoResposta(
+            id=m.id,
+            lote_mudas_id=m.lote_mudas_id,
+            tipo=m.tipo_movimentacao,
+            quantidade=m.quantidade,
+            data=m.data,
+            destinatario=m.destinatario,
+            plantio_id=m.plantio_id,
+            usuario_id=m.usuario_id,
+            usuario_nome=m.usuario.nome if m.usuario else None,
+            saldo_apos=saldo,
+        ))
+    return list(reversed(cronologico))

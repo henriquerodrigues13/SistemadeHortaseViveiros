@@ -35,6 +35,7 @@ from backend.app.modules.plantios.schemas import (
     PlantioResposta,
 )
 from backend.app.modules.usuarios.models import PERFIL_ADMIN, PERFIL_ROOT, Usuario
+from backend.app.modules.viveiro import service as viveiro
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
@@ -65,6 +66,12 @@ def registrar_plantio(db: Session, usuario: Usuario, dados: PlantioEntrada) -> P
             },
         )
 
+    lote = None
+    if dados.lote_mudas_id is not None:
+        lote = viveiro.validar_lote_para_plantio(
+            db, usuario, dados.lote_mudas_id, especie.id, dados.data_plantio, dados.quantidade
+        )
+
     data_colheita = calcular_data_colheita(dados.data_plantio, especie.ciclo_dias)
     plantio = Plantio(
         especie_id=especie.id,
@@ -82,12 +89,17 @@ def registrar_plantio(db: Session, usuario: Usuario, dados: PlantioEntrada) -> P
     ]
     db.add(plantio)
     db.flush()  # gera o id do plantio para o registro de auditoria
+    if lote is not None:
+        viveiro.baixar_para_plantio(
+            db, usuario, lote, plantio.id, plantio.quantidade, plantio.data_plantio
+        )
     registrar_auditoria(
         db, usuario, ENTIDADE_PLANTIO, plantio.id, OPERACAO_CRIAR, horta.id,
         f"{especie.nome_popular}, quantidade {plantio.quantidade}, "
         f"plantio em {plantio.data_plantio.isoformat()}, "
         f"colheita prevista em {data_colheita.isoformat()}, "
-        f"{len(plantio.irrigacoes)} irrigações previstas",
+        f"{len(plantio.irrigacoes)} irrigações previstas"
+        + (f", mudas do lote {lote.id}" if lote is not None else ""),
     )
     db.commit()
     db.refresh(plantio)

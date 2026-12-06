@@ -1,15 +1,19 @@
 from datetime import date
 from typing import TYPE_CHECKING
 
+from backend.app.core.database import Base
 from sqlalchemy import CheckConstraint, Date, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-
-from backend.app.core.database import Base
 
 if TYPE_CHECKING:
     from backend.app.modules.especies.models import Especie
     from backend.app.modules.hortas.models import Horta
     from backend.app.modules.plantios.models import Plantio
+    from backend.app.modules.usuarios.models import Usuario
+
+
+MOVIMENTACAO_PLANTIO = "plantio"
+MOVIMENTACAO_DOACAO = "doacao"
 
 
 class LoteMudas(Base):
@@ -47,6 +51,8 @@ class MovimentacaoMudas(Base):
     tipo_movimentacao: Mapped[str] = mapped_column(String(20), nullable=False)
     quantidade: Mapped[int] = mapped_column(Integer, nullable=False)
     data: Mapped[date] = mapped_column(Date, nullable=False)
+    # Quem recebeu as mudas (só nas doações)
+    destinatario: Mapped[str | None] = mapped_column(String(100))
 
     lote_mudas_id: Mapped[int] = mapped_column(
         ForeignKey("lote_mudas.id", ondelete="RESTRICT"), nullable=False
@@ -54,6 +60,10 @@ class MovimentacaoMudas(Base):
     plantio_id: Mapped[int | None] = mapped_column(
         ForeignKey("plantio.id", ondelete="SET NULL")
     )
+    usuario_id: Mapped[int | None] = mapped_column(
+        ForeignKey("usuario.id", ondelete="SET NULL", name="fk_movimentacao_mudas_usuario")
+    )
 
     lote_mudas: Mapped["LoteMudas"] = relationship(back_populates="movimentacoes")
     plantio: Mapped["Plantio | None"] = relationship(back_populates="movimentacoes_mudas")
+    usuario: Mapped["Usuario | None"] = relationship()

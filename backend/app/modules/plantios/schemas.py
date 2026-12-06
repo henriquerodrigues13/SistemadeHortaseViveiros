@@ -8,6 +8,8 @@ class PlantioEntrada(BaseModel):
     horta_id: int = Field(gt=0)
     data_plantio: date
     quantidade: int = Field(gt=0)
+    # Se vier, o plantio usa mudas desse lote e a quantidade sai do estoque dele.
+    lote_mudas_id: int | None = Field(default=None, gt=0)
 
 
 class PlantioAtualizacao(BaseModel):
