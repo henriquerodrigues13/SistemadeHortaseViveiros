@@ -1,7 +1,7 @@
 from datetime import date
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, Date, ForeignKey, Integer, String
+from sqlalchemy import CheckConstraint, Date, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.core.database import Base
@@ -12,6 +12,11 @@ if TYPE_CHECKING:
     from backend.app.modules.hortas.models import Horta
     from backend.app.modules.usuarios.models import Usuario
     from backend.app.modules.viveiro.models import MovimentacaoMudas
+
+
+SITUACAO_EM_ANDAMENTO = "em andamento"
+SITUACAO_COLHIDO_PARCIALMENTE = "colhido parcialmente"
+SITUACAO_COLHIDO = "colhido"
 
 
 class Plantio(Base):
@@ -46,10 +51,16 @@ class Plantio(Base):
 
 class Irrigacao(Base):
     __tablename__ = "irrigacao"
+    __table_args__ = (
+        UniqueConstraint(
+            "plantio_id", "data_prevista", "turno", name="uq_irrigacao_plantio_data_turno"
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     data_prevista: Mapped[date] = mapped_column(Date, nullable=False)
     data_realizada: Mapped[date | None] = mapped_column(Date)
+    turno: Mapped[str] = mapped_column(String(10), nullable=False, server_default="manha")
 
     plantio_id: Mapped[int] = mapped_column(
         ForeignKey("plantio.id", ondelete="CASCADE"), nullable=False

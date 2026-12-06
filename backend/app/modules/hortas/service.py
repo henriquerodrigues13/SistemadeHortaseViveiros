@@ -1,7 +1,7 @@
 from backend.app.core.exceptions import NaoEncontrado, RegraViolada
 from backend.app.core.permissoes import garantir_acesso_horta
 from backend.app.modules.usuarios.models import (PERFIL_ADMIN, PERFIL_RESPONSAVEL, Usuario)
-from backend.app.modules.plantios.models import Plantio
+from backend.app.modules.plantios.models import SITUACAO_COLHIDO, Plantio
 from backend.app.modules.hortas.schemas import HortaResposta, HortaEntrada, HortaAtualizacao
 from backend.app.modules.hortas.models import Horta
 from sqlalchemy import select, func
@@ -43,7 +43,7 @@ def calcular_ocupacao(db: Session, horta_id: int) -> int:
     total = db.scalar(
         select(func.coalesce(func.sum(Plantio.quantidade), 0))
         .where(Plantio.horta_id == horta_id)
-        .where(Plantio.situacao != "colhido")
+        .where(Plantio.situacao != SITUACAO_COLHIDO)
     )
     return int(total)
 
