@@ -17,7 +17,6 @@ class Especie(Base):
     nome_cientifico: Mapped[str | None] = mapped_column(String(150))
     tipo: Mapped[str] = mapped_column(String(30), nullable=False)
     ciclo_dias: Mapped[int] = mapped_column(Integer, nullable=False)
-    intervalo_irrigacao_dias: Mapped[int] = mapped_column(Integer, nullable=False)
     necessidade_agua: Mapped[str] = mapped_column(
         String(30), nullable=False, server_default="media"
     )

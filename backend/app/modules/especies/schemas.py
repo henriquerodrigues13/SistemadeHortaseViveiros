@@ -1,6 +1,8 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
+
+from backend.app.modules.especies.irrigacao import descricao_frequencia
 
 TipoEspecie = Literal["hortalica", "fruta", "tempero", "medicinal", "arvore", "outro"]
 NivelAgua = Literal["baixa", "media", "alta"]
@@ -20,7 +22,6 @@ class EspecieEntrada(BaseModel):
     tipo: TipoEspecie
     ciclo_dias: int = Field(gt=0)
     necessidade_agua: NivelAgua
-    intervalo_irrigacao_dias: int = Field(gt=0)
     necessidade_luz: NivelLuz
     dicas_cultivo: str | None = Field(default=None, max_length=2000)
 
@@ -41,7 +42,6 @@ class EspecieAtualizacao(BaseModel):
     tipo: TipoEspecie | None = None
     ciclo_dias: int | None = Field(default=None, gt=0)
     necessidade_agua: NivelAgua | None = None
-    intervalo_irrigacao_dias: int | None = Field(default=None, gt=0)
     necessidade_luz: NivelLuz | None = None
     dicas_cultivo: str | None = Field(default=None, max_length=2000)
     ativo: bool | None = None
@@ -66,7 +66,11 @@ class EspecieResposta(BaseModel):
     tipo: str
     ciclo_dias: int
     necessidade_agua: str
-    intervalo_irrigacao_dias: int
     necessidade_luz: str
     dicas_cultivo: str | None = None
     ativo: bool
+
+    @computed_field
+    @property
+    def frequencia_irrigacao(self) -> str:
+        return descricao_frequencia(self.necessidade_agua)

@@ -114,7 +114,7 @@ Com `EMAIL_MODO=console` no `.env` (padrão em desenvolvimento), o resumo diári
 - **Agendador dentro da API:** o APScheduler roda no mesmo processo da API, então só um processo escreve no arquivo do banco.
 - **Espécies:** catálogo global único. O nome popular não se repete no sistema inteiro (RF07).
 - **Responsável × horta:** cada responsável atua em uma horta, e uma horta pode ter vários responsáveis.
-- **Irrigação (RF10):** a espécie tem um campo numérico `intervalo_irrigacao_dias`. As irrigações são geradas do dia do plantio até a colheita prevista, nesse intervalo.
+- **Irrigação (RF10):** a frequência vem da `necessidade_agua` da espécie (`baixa` = 1 vez a cada 2 dias, `media` = 1 vez por dia, `alta` = 2 vezes por dia, de manhã e à tarde). A tabela fica em `backend/app/modules/especies/irrigacao.py`. As irrigações são geradas do dia do plantio até a colheita prevista.
 - **Acesso por horta:** o Hoot acessa todas as hortas, o administrador só as dele e o responsável só a sua.
 - **Rotas:** todas sob o prefixo `/api/v1`. A documentação automática fica em `/docs`.
 

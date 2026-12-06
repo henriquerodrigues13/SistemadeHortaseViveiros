@@ -71,7 +71,6 @@ def criar_plantio_no_banco(db, horta, quantidade, situacao=EM_ANDAMENTO):
             nome_popular="Alface",
             tipo="hortaliça",
             ciclo_dias=45,
-            intervalo_irrigacao_dias=1,
             necessidade_luz="sol pleno",
         )
         db.add(especie)

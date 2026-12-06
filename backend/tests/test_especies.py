@@ -13,7 +13,6 @@ def dados(**alteracoes):
         "tipo": "hortalica",
         "ciclo_dias": 45,
         "necessidade_agua": "media",
-        "intervalo_irrigacao_dias": 2,
         "necessidade_luz": "meia_sombra",
         "dicas_cultivo": "Prefere solo úmido.",
         **alteracoes,
@@ -61,8 +60,7 @@ def test_nome_repetido_sem_diferenciar_maiusculas_409(client, db):
 
 def test_validacoes_de_campos(client, db):
     root = criar_usuario(db, PERFIL_ROOT)
-    for ruim in ({"ciclo_dias": 0}, {"intervalo_irrigacao_dias": -1},
-                 {"tipo": "mineral"}, {"necessidade_agua": "muita"},
+    for ruim in ({"ciclo_dias": 0}, {"tipo": "mineral"}, {"necessidade_agua": "muita"},
                  {"necessidade_luz": "lua"}, {"nome_popular": "A"}):
         assert criar(client, root, **ruim).status_code == 422, ruim
 
@@ -176,3 +174,31 @@ def test_nao_exclui_especie_com_plantio_e_sugere_inativar(client, db):
     assert "Inative" in r.json()["mensagem"]
     assert db.query(Especie).count() == 1
     assert client.patch(f"/especies/{especie_id}/inativar", headers=cabecalho(root)).status_code == 200
+
+
+# ---------- frequência de irrigação (derivada de necessidade_agua) ----------
+
+def test_resposta_traz_a_frequencia_de_cada_nivel(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    esperado = {
+        "baixa": "1 vez a cada 2 dias",
+        "media": "1 vez por dia",
+        "alta": "2 vezes por dia (manhã e tarde)",
+    }
+    for i, (nivel, texto) in enumerate(esperado.items()):
+        r = criar(client, root, nome_popular=f"Planta {i}", necessidade_agua=nivel)
+        assert r.json()["frequencia_irrigacao"] == texto
+
+
+def test_intervalo_nao_faz_mais_parte_da_especie(client, db):
+    root = criar_usuario(db, PERFIL_ROOT)
+    corpo = criar(client, root, intervalo_irrigacao_dias=5).json()
+    assert "intervalo_irrigacao_dias" not in corpo
+
+
+def test_tabela_de_frequencias():
+    from backend.app.modules.especies.irrigacao import frequencia_de
+    assert (frequencia_de("baixa").intervalo_dias, frequencia_de("baixa").regas_por_dia) == (2, 1)
+    assert (frequencia_de("media").intervalo_dias, frequencia_de("media").regas_por_dia) == (1, 1)
+    alta = frequencia_de("alta")
+    assert (alta.intervalo_dias, alta.regas_por_dia, alta.turnos) == (1, 2, ("manha", "tarde"))
