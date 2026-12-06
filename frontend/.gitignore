@@ -1,0 +1,15 @@
+# Dependências e saída de build
+node_modules/
+dist/
+
+# Configuração local (o .env nunca vai para o Git; use .env.example como modelo)
+.env
+.env.*
+!.env.example
+*.local
+
+# Logs e editores
+*.log
+.vscode/
+.idea/
+.DS_Store
