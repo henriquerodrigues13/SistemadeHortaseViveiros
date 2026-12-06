@@ -1,3 +1,5 @@
+from datetime import date
+
 from backend.app.core.exceptions import NaoEncontrado, RegraViolada
 from backend.app.core.permissoes import garantir_acesso_horta
 from backend.app.modules.auditoria.service import (
@@ -6,14 +8,24 @@ from backend.app.modules.auditoria.service import (
     registrar_auditoria,
 )
 from backend.app.modules.colheitas.models import Colheita
-from backend.app.modules.colheitas.schemas import ColheitaEntrada, ColheitaResposta
+from backend.app.modules.colheitas.schemas import (
+    ColheitaEntrada,
+    ColheitaResposta,
+    ResumoProducao,
+)
+from backend.app.modules.especies.models import Especie
+from backend.app.modules.hortas.models import Horta
 from backend.app.modules.plantios.models import (
     SITUACAO_COLHIDO,
     SITUACAO_COLHIDO_PARCIALMENTE,
     Plantio,
 )
-from backend.app.modules.usuarios.models import Usuario
-from sqlalchemy import select
+from backend.app.modules.usuarios.models import (
+    PERFIL_ADMIN,
+    PERFIL_RESPONSAVEL,
+    Usuario,
+)
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 
@@ -85,3 +97,63 @@ def montar_resposta(colheita: Colheita) -> ColheitaResposta:
         usuario_nome=colheita.usuario.nome,
         situacao_plantio=colheita.plantio.situacao,
     )
+
+
+def resumo_producao(
+    db: Session,
+    usuario: Usuario,
+    data_inicio: date | None = None,
+    data_fim: date | None = None,
+    horta_id: int | None = None,
+) -> list[ResumoProducao]:
+    """Total colhido por espécie e unidade (sem converter entre unidades).
+
+    Só entram as colheitas que o usuário pode ver: o Root vê todas, o
+    administrador as das hortas dele e o responsável as da horta dele.
+    O período filtra pela data da colheita, com os dois extremos incluídos.
+    """
+    if data_inicio is not None and data_fim is not None and data_inicio > data_fim:
+        raise RegraViolada(
+            "A data inicial não pode ser depois da data final.", campo="data_inicio"
+        )
+    if horta_id is not None:
+        horta = db.get(Horta, horta_id)
+        if horta is None:
+            raise NaoEncontrado("Horta não encontrada.", campo="horta_id")
+        garantir_acesso_horta(usuario, horta)
+
+    consulta = (
+        select(
+            Especie.id,
+            Especie.nome_popular,
+            Colheita.unidade,
+            func.sum(Colheita.quantidade),
+            func.count(Colheita.id),
+        )
+        .join(Plantio, Plantio.id == Colheita.plantio_id)
+        .join(Especie, Especie.id == Plantio.especie_id)
+        .join(Horta, Horta.id == Plantio.horta_id)
+        .group_by(Especie.id, Especie.nome_popular, Colheita.unidade)
+        .order_by(func.lower(Especie.nome_popular), Colheita.unidade)
+    )
+    if usuario.tipo_perfil == PERFIL_ADMIN:
+        consulta = consulta.where(Horta.usuario_id == usuario.id)
+    elif usuario.tipo_perfil == PERFIL_RESPONSAVEL:
+        consulta = consulta.where(Horta.id == usuario.horta_id)
+    if horta_id is not None:
+        consulta = consulta.where(Horta.id == horta_id)
+    if data_inicio is not None:
+        consulta = consulta.where(Colheita.data >= data_inicio)
+    if data_fim is not None:
+        consulta = consulta.where(Colheita.data <= data_fim)
+
+    return [
+        ResumoProducao(
+            especie_id=especie_id,
+            especie_nome=nome,
+            unidade=unidade,
+            total_colhido=round(float(total), 2),
+            quantidade_colheitas=quantidade,
+        )
+        for especie_id, nome, unidade, total, quantidade in db.execute(consulta)
+    ]

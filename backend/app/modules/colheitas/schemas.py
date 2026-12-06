@@ -29,3 +29,11 @@ class ColheitaResposta(BaseModel):
     usuario_id: int
     usuario_nome: str
     situacao_plantio: str
+
+
+class ResumoProducao(BaseModel):
+    especie_id: int
+    especie_nome: str
+    unidade: str
+    total_colhido: float
+    quantidade_colheitas: int

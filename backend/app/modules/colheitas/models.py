@@ -2,10 +2,9 @@ from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
+from backend.app.core.database import Base
 from sqlalchemy import CheckConstraint, Date, ForeignKey, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-
-from backend.app.core.database import Base
 
 if TYPE_CHECKING:
     from backend.app.modules.plantios.models import Plantio
