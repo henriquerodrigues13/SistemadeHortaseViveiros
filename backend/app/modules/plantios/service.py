@@ -2,6 +2,14 @@ from datetime import date
 
 from backend.app.core.exceptions import AcessoNegado, Conflito, NaoEncontrado, RegraViolada
 from backend.app.core.permissoes import garantir_acesso_horta
+from backend.app.modules.auditoria.service import (
+    ENTIDADE_IRRIGACAO,
+    ENTIDADE_PLANTIO,
+    OPERACAO_ALTERAR,
+    OPERACAO_CRIAR,
+    OPERACAO_REMOVER,
+    registrar_auditoria,
+)
 from backend.app.modules.colheitas.models import Colheita
 from backend.app.modules.especies.models import Especie
 from backend.app.modules.hortas.models import Horta
@@ -73,6 +81,14 @@ def registrar_plantio(db: Session, usuario: Usuario, dados: PlantioEntrada) -> P
         Irrigacao(data_prevista=item.data, turno=item.turno) for item in cronograma
     ]
     db.add(plantio)
+    db.flush()  # gera o id do plantio para o registro de auditoria
+    registrar_auditoria(
+        db, usuario, ENTIDADE_PLANTIO, plantio.id, OPERACAO_CRIAR, horta.id,
+        f"{especie.nome_popular}, quantidade {plantio.quantidade}, "
+        f"plantio em {plantio.data_plantio.isoformat()}, "
+        f"colheita prevista em {data_colheita.isoformat()}, "
+        f"{len(plantio.irrigacoes)} irrigações previstas",
+    )
     db.commit()
     db.refresh(plantio)
     return plantio
@@ -101,7 +117,9 @@ def _capacidade_livre_sem(db: Session, horta: Horta, plantio: Plantio) -> int:
     return horta.capacidade_plantas - ocupacao
 
 
-def _recalcular_irrigacoes(db: Session, plantio: Plantio, necessidade_agua: str) -> None:
+def _recalcular_irrigacoes(
+    db: Session, plantio: Plantio, necessidade_agua: str
+) -> tuple[int, int]:
     gravadas = {i.id: i for i in db.scalars(
         select(Irrigacao).where(Irrigacao.plantio_id == plantio.id)
     )}
@@ -117,6 +135,7 @@ def _recalcular_irrigacoes(db: Session, plantio: Plantio, necessidade_agua: str)
     db.flush()  # apaga antes de inserir, por causa da unicidade de data e turno
     for nova in plano.criar:
         db.add(Irrigacao(plantio_id=plantio.id, data_prevista=nova.data, turno=nova.turno))
+    return len(plano.remover), len(plano.criar)
 
 
 def atualizar_plantio(
@@ -132,6 +151,7 @@ def atualizar_plantio(
             campo="data_plantio",
         )
 
+    mudancas: list[str] = []
     nova_quantidade = campos.get("quantidade")
     if nova_quantidade is not None and nova_quantidade != plantio.quantidade:
         livre = _capacidade_livre_sem(db, plantio.horta, plantio)
@@ -142,15 +162,28 @@ def atualizar_plantio(
                 campo="quantidade",
                 detalhes={"capacidade_livre": livre, "quantidade_informada": nova_quantidade},
             )
+        mudancas.append(f"quantidade: {plantio.quantidade} → {nova_quantidade}")
         plantio.quantidade = nova_quantidade
 
     if nova_data is not None and nova_data != plantio.data_plantio:
+        mudancas.append(
+            f"data do plantio: {plantio.data_plantio.isoformat()} → {nova_data.isoformat()}"
+        )
         plantio.data_plantio = nova_data
         plantio.data_prevista_colheita = calcular_data_colheita(
             nova_data, plantio.especie.ciclo_dias
         )
-        _recalcular_irrigacoes(db, plantio, plantio.especie.necessidade_agua)
+        mudancas.append(f"colheita prevista: {plantio.data_prevista_colheita.isoformat()}")
+        removidas, criadas = _recalcular_irrigacoes(
+            db, plantio, plantio.especie.necessidade_agua
+        )
+        mudancas.append(f"irrigações: {removidas} removidas, {criadas} criadas")
 
+    if mudancas:
+        registrar_auditoria(
+            db, usuario, ENTIDADE_PLANTIO, plantio.id, OPERACAO_ALTERAR,
+            plantio.horta_id, "; ".join(mudancas),
+        )
     db.commit()
     db.refresh(plantio)
     return plantio
@@ -160,7 +193,14 @@ def remover_plantio(db: Session, usuario: Usuario, plantio_id: int) -> None:
     plantio = obter_plantio(db, usuario, plantio_id)
     if _tem_colheita(db, plantio):
         raise RegraViolada("Este plantio já tem colheita registrada e não pode ser removido.")
-    for irrigacao in db.scalars(select(Irrigacao).where(Irrigacao.plantio_id == plantio.id)):
+    irrigacoes = db.scalars(select(Irrigacao).where(Irrigacao.plantio_id == plantio.id)).all()
+    registrar_auditoria(
+        db, usuario, ENTIDADE_PLANTIO, plantio.id, OPERACAO_REMOVER, plantio.horta_id,
+        f"{plantio.especie.nome_popular}, quantidade {plantio.quantidade}, "
+        f"plantio em {plantio.data_plantio.isoformat()}, "
+        f"{len(irrigacoes)} irrigações removidas junto",
+    )
+    for irrigacao in irrigacoes:
         db.delete(irrigacao)
     db.delete(plantio)
     db.commit()
@@ -211,6 +251,12 @@ def registrar_irrigacao(
 
     irrigacao.data_realizada = data
     irrigacao.usuario_id = usuario.id
+    registrar_auditoria(
+        db, usuario, ENTIDADE_IRRIGACAO, irrigacao.id, OPERACAO_ALTERAR,
+        irrigacao.plantio.horta_id,
+        f"irrigação de {irrigacao.data_prevista.isoformat()} ({irrigacao.turno}) "
+        f"registrada como realizada em {data.isoformat()}",
+    )
     db.commit()
     db.refresh(irrigacao)
     return irrigacao
@@ -226,6 +272,12 @@ def desfazer_irrigacao(db: Session, usuario: Usuario, irrigacao_id: int) -> Irri
     if not foi_quem_registrou and usuario.tipo_perfil not in (PERFIL_ADMIN, PERFIL_ROOT):
         raise AcessoNegado("Só quem registrou a irrigação ou um administrador pode desfazê-la.")
 
+    registrar_auditoria(
+        db, usuario, ENTIDADE_IRRIGACAO, irrigacao.id, OPERACAO_ALTERAR,
+        irrigacao.plantio.horta_id,
+        f"registro desfeito: irrigação de {irrigacao.data_prevista.isoformat()} "
+        f"({irrigacao.turno}) que constava realizada em {irrigacao.data_realizada.isoformat()}",
+    )
     irrigacao.data_realizada = None
     irrigacao.usuario_id = None
     db.commit()
