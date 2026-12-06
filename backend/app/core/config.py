@@ -1,10 +1,11 @@
 """Leitura das configurações do projeto a partir do arquivo .env."""
 
+from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/app/core/config.py -> parents[2] é a pasta "backend"
@@ -45,10 +46,21 @@ class settings(BaseSettings):
     # E-mail
     email_modo: Literal["console", "smtp"] = "console"
     email_remetente: str = "hortas@exemplo.com"
+    # Hora a partir da qual o resumo diário (RF21) pode ser enviado, no formato HH:MM
+    email_resumo_hora: str = "07:00"
     smtp_host: str = ""
     smtp_porta: int = 587
     smtp_usuario: str = ""
     smtp_senha: SecretStr = SecretStr("")
+
+    @field_validator("email_resumo_hora")
+    @classmethod
+    def validar_hora_do_resumo(cls, valor: str) -> str:
+        try:
+            datetime.strptime(valor, "%H:%M")
+        except ValueError as erro:
+            raise ValueError("EMAIL_RESUMO_HORA deve estar no formato HH:MM, como 07:00") from erro
+        return valor
 
     @property
     def cors_origens_lista(self) -> list[str]:
