@@ -37,21 +37,21 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { TIPO_UNIDADE_LABEL } from "@/domain/labels";
-import { getGardenCapacityUsage } from "@/domain/rules";
 import { DomainError, type Horta, type TipoUnidade } from "@/domain/types";
 import { useSemeia } from "@/services/store";
+import {
+  useExcluirHorta,
+  useHortas,
+  useInativarHorta,
+  useSalvarHorta,
+} from "@/services/api/hooks";
+import { type FormularioHorta, percentualOcupacao } from "@/services/api/mappers/horta";
 
 export function HortasPage() {
-  const {
-    db,
-    currentUser,
-    visibleHortas,
-    visiblePlantios,
-    createHorta,
-    updateHorta,
-    toggleHortaAtiva,
-    deleteHorta,
-  } = useSemeia();
+  const { db, currentUser } = useSemeia();
+  const { data: hortas = [], isError, error } = useHortas();
+  const inativarHortaMutation = useInativarHorta();
+  const excluirHortaMutation = useExcluirHorta();
 
   const canManage = currentUser?.perfil !== "responsavel";
   const reducedMotion = usePrefersReducedMotion();
@@ -65,6 +65,7 @@ export function HortasPage() {
   const [capacidadePlantas, setCapacidadePlantas] = useState("300");
   const [notificacaoEmailAtiva, setNotificacaoEmailAtiva] = useState(true);
   const [formErro, setFormErro] = useState<string | null>(null);
+  const salvarHortaMutation = useSalvarHorta(editing);
 
   const [deleteTarget, setDeleteTarget] = useState<Horta | null>(null);
   const [deleteBlockedMsg, setDeleteBlockedMsg] = useState<string | null>(null);
@@ -105,41 +106,39 @@ export function HortasPage() {
     setFormOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormErro(null);
+    const form: FormularioHorta = {
+      nome,
+      tipoUnidade,
+      localizacao,
+      areaM2: Number(areaM2),
+      capacidadePlantas: Number(capacidadePlantas),
+      notificacaoEmailAtiva,
+    };
     try {
-      if (editing) {
-        updateHorta(editing.id, {
-          nome,
-          tipoUnidade,
-          localizacao,
-          areaM2: Number(areaM2),
-          capacidadePlantas: Number(capacidadePlantas),
-          notificacaoEmailAtiva,
-        });
-        toast.success(`Unidade "${nome}" atualizada.`);
-      } else {
-        createHorta({
-          nome,
-          tipoUnidade,
-          localizacao,
-          areaM2: Number(areaM2),
-          capacidadePlantas: Number(capacidadePlantas),
-          notificacaoEmailAtiva,
-        });
-        toast.success(`Unidade "${nome}" cadastrada!`);
-      }
+      await salvarHortaMutation.mutateAsync(form);
+      toast.success(editing ? `Unidade "${nome}" atualizada.` : `Unidade "${nome}" cadastrada!`);
       setFormOpen(false);
     } catch (err) {
       setFormErro(err instanceof DomainError ? err.mensagem : "Erro ao salvar unidade.");
     }
   };
 
-  const confirmarExclusao = () => {
+  const inativar = async (horta: Horta, mensagem = `Unidade "${horta.nome}" inativada.`) => {
+    try {
+      await inativarHortaMutation.mutateAsync(horta.id);
+      toast.success(mensagem);
+    } catch (err) {
+      toast.error(err instanceof DomainError ? err.mensagem : "Erro ao inativar unidade.");
+    }
+  };
+
+  const confirmarExclusao = async () => {
     if (!deleteTarget) return;
     try {
-      deleteHorta(deleteTarget.id);
+      await excluirHortaMutation.mutateAsync(deleteTarget.id);
       toast.success(`Unidade "${deleteTarget.nome}" excluída.`);
       setDeleteTarget(null);
     } catch (err) {
@@ -169,9 +168,22 @@ export function HortasPage() {
         ) : null}
       </div>
 
+      {isError ? (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {error instanceof DomainError ? error.mensagem : "Não foi possível carregar as unidades."}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {visibleHortas.map((h, idx) => {
-          const cap = getGardenCapacityUsage(h, visiblePlantios);
+        {hortas.map((h, idx) => {
+          // Ocupação vem da API (`ocupacao` e `capacidade_livre`), não dos plantios locais.
+          const cap = {
+            ocupadas: h.ocupacao ?? 0,
+            livre: h.capacidadeLivre ?? 0,
+            percentual: percentualOcupacao(h),
+          };
           const resps = responsaveisPorHorta.get(h.id) ?? [];
           return (
             <motion.article
@@ -218,11 +230,8 @@ export function HortasPage() {
                       type="button"
                       size="icon-sm"
                       variant="ghost"
-                      aria-label={h.ativa ? `Inativar ${h.nome}` : `Reativar ${h.nome}`}
-                      onClick={() => {
-                        const res = toggleHortaAtiva(h.id);
-                        toast.success(`Unidade "${res.nome}" ${res.ativa ? "reativada" : "inativada"}.`);
-                      }}
+                      aria-label={`Inativar ${h.nome}`}
+                      onClick={() => inativar(h)}
                     >
                       <Power />
                     </Button>
@@ -399,9 +408,11 @@ export function HortasPage() {
             {deleteBlockedMsg && deleteTarget ? (
               <Button
                 type="button"
-                onClick={() => {
-                  toggleHortaAtiva(deleteTarget.id);
-                  toast.success(`Unidade "${deleteTarget.nome}" inativada com segurança (RNF04).`);
+                onClick={async () => {
+                  await inativar(
+                    deleteTarget,
+                    `Unidade "${deleteTarget.nome}" inativada com segurança (RNF04).`,
+                  );
                   setDeleteTarget(null);
                 }}
               >

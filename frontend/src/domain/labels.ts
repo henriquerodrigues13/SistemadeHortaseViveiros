@@ -27,6 +27,7 @@ export const TIPO_ESPECIE_LABEL: Record<TipoEspecie, string> = {
   frutifera: "Frutífera",
   arvore_nativa: "Árvore nativa",
   tempero: "Tempero",
+  outro: "Outro",
 };
 
 export const AGUA_LABEL: Record<NecessidadeAgua, string> = {

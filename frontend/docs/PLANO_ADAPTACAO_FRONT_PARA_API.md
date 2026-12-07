@@ -119,6 +119,8 @@ Esta é a **lista fechada** de alterações de interface aceitas, porque a API n
 | Login rápido (`quickDemoLogin`) | dependia do banco local | manter o botão, mas preencher e-mail e senha de contas de demonstração do backend |
 | Código amigável (HRT-001...) | a API não tem | mostrar o id ou ocultar |
 | Pergunta "É a última colheita?" | a API exige `encerra_plantio` | acrescentar uma opção simples no formulário de colheita |
+| Resumo educativo, preparo do solo e dicas de irrigação (formulário de espécie) | a API não guarda esses textos; o conteúdo educativo é estático (A2.5) | ocultar os três campos no formulário |
+| Opção "Outro" no tipo de espécie | a API aceita `outro` e as espécies podem ter esse tipo | acrescentar a opção nos filtros e no formulário |
 
 Tudo o que não está nesta tabela (cores, espaçamentos, textos de interface, ordem dos itens, animações) **não deve ser tocado**.
 

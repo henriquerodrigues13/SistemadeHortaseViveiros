@@ -7,7 +7,8 @@ export type TipoEspecie =
   | "erva_medicinal"
   | "frutifera"
   | "arvore_nativa"
-  | "tempero";
+  | "tempero"
+  | "outro";
 
 export type NecessidadeAgua = "alta" | "media" | "baixa";
 
@@ -143,6 +144,10 @@ export interface Horta {
   notificacaoEmailAtiva: boolean;
   ativa: boolean;
   criadoEm: string;
+  /** Plantas ocupando a horta, vindo da API (`ocupacao`). */
+  ocupacao?: number;
+  /** Plantas livres, vindo da API (`capacidade_livre`). */
+  capacidadeLivre?: number;
 }
 
 export interface Plantio {

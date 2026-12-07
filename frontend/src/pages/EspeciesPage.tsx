@@ -35,9 +35,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { AGUA_LABEL, LUZ_LABEL, TIPO_ESPECIE_LABEL } from "@/domain/labels";
-import { searchSpecies } from "@/domain/rules";
 import {
   DomainError,
   type Especie,
@@ -46,20 +44,25 @@ import {
   type TipoEspecie,
 } from "@/domain/types";
 import { useSemeia } from "@/services/store";
+import {
+  useAlternarEspecie,
+  useEspecies,
+  useExcluirEspecie,
+  useInativarEspecie,
+  useSalvarEspecie,
+} from "@/services/api/hooks";
 
 export function EspeciesPage() {
-  const {
-    db,
-    currentUser,
-    createEspecie,
-    updateEspecie,
-    toggleEspecieAtiva,
-    deleteEspecie,
-  } = useSemeia();
+  const { currentUser } = useSemeia();
 
   const [busca, setBusca] = useState("");
   const [tipoFiltro, setTipoFiltro] = useState<"todos" | TipoEspecie>("todos");
   const [statusFiltro, setStatusFiltro] = useState<"todas" | "ativas" | "inativas">("todas");
+  // Busca e status vão para a API (`busca` e `incluir_inativas`); o tipo filtra na tela.
+  const { data: especiesApi = [], isError, error } = useEspecies({
+    busca,
+    incluirInativas: statusFiltro !== "ativas",
+  });
   const [fichaEspecie, setFichaEspecie] = useState<Especie | null>(null);
   const reducedMotion = usePrefersReducedMotion();
 
@@ -72,10 +75,11 @@ export function EspeciesPage() {
   const [cicloDias, setCicloDias] = useState("45");
   const [necessidadeAgua, setNecessidadeAgua] = useState<NecessidadeAgua>("media");
   const [necessidadeLuz, setNecessidadeLuz] = useState<NecessidadeLuz>("sol_pleno");
-  const [resumoEdu, setResumoEdu] = useState("");
-  const [dicasRega, setDicasRega] = useState("");
-  const [preparoSolo, setPreparoSolo] = useState("");
   const [formErro, setFormErro] = useState<string | null>(null);
+  const salvarEspecieMutation = useSalvarEspecie(editing);
+  const alternarEspecie = useAlternarEspecie();
+  const inativarEspecieMutation = useInativarEspecie();
+  const excluirEspecieMutation = useExcluirEspecie();
 
   // Proteção RNF04 ao tentar excluir
   const [deleteTarget, setDeleteTarget] = useState<Especie | null>(null);
@@ -84,15 +88,15 @@ export function EspeciesPage() {
   const canManage = currentUser?.perfil !== "responsavel";
 
   // RF08 + RNF03: busca instantânea normalizada sem acentos
-  const especiesFiltradas = useMemo(() => {
-    const porBusca = searchSpecies(db?.especies ?? [], busca);
-    return porBusca.filter((e) => {
-      if (tipoFiltro !== "todos" && e.tipo !== tipoFiltro) return false;
-      if (statusFiltro === "ativas" && !e.ativa) return false;
-      if (statusFiltro === "inativas" && e.ativa) return false;
-      return true;
-    });
-  }, [db?.especies, busca, tipoFiltro, statusFiltro]);
+  const especiesFiltradas = useMemo(
+    () =>
+      especiesApi.filter((e) => {
+        if (tipoFiltro !== "todos" && e.tipo !== tipoFiltro) return false;
+        if (statusFiltro === "inativas" && e.ativa) return false;
+        return true;
+      }),
+    [especiesApi, tipoFiltro, statusFiltro],
+  );
 
   const abrirCriar = () => {
     setEditing(null);
@@ -102,9 +106,6 @@ export function EspeciesPage() {
     setCicloDias("45");
     setNecessidadeAgua("media");
     setNecessidadeLuz("sol_pleno");
-    setResumoEdu("");
-    setDicasRega("");
-    setPreparoSolo("");
     setFormErro(null);
     setFormOpen(true);
   };
@@ -117,55 +118,27 @@ export function EspeciesPage() {
     setCicloDias(String(esp.cicloDias));
     setNecessidadeAgua(esp.necessidadeAgua);
     setNecessidadeLuz(esp.necessidadeLuz);
-    setResumoEdu(esp.conteudoEducativo.resumo);
-    setDicasRega(esp.conteudoEducativo.dicasRega);
-    setPreparoSolo(esp.conteudoEducativo.preparoSolo);
     setFormErro(null);
     setFormOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormErro(null);
     try {
-      const conteudo = {
-        resumo: resumoEdu.trim() || "Espécie adaptada ao cultivo agroecológico comunitário.",
-        preparoSolo: preparoSolo.trim() || "Canteiro fértil com composto orgânico curtido.",
-        dicasRega: dicasRega.trim() || "Irrigar preferencialmente no início da manhã.",
-        consorcio: editing?.conteudoEducativo.consorcio ?? ["Cebolinha", "Manjericão"],
-        pragasComuns:
-          editing?.conteudoEducativo.pragasComuns ?? "Monitorar folhas e usar controle biológico.",
-        colheitaPontoIdeal:
-          editing?.conteudoEducativo.colheitaPontoIdeal ??
-          `Colheita estimada ao fim do ciclo de ${cicloDias} dias.`,
-        importanciaAmbiental:
-          editing?.conteudoEducativo.importanciaAmbiental ??
-          "Contribui para a soberania alimentar e educação ambiental comunitária.",
-      };
-
-      if (editing) {
-        updateEspecie(editing.id, {
-          nomePopular,
-          nomeCientifico,
-          tipo,
-          cicloDias: Number(cicloDias),
-          necessidadeAgua,
-          necessidadeLuz,
-          conteudoEducativo: conteudo,
-        });
-        toast.success(`Espécie "${nomePopular}" atualizada.`);
-      } else {
-        createEspecie({
-          nomePopular,
-          nomeCientifico,
-          tipo,
-          cicloDias: Number(cicloDias),
-          necessidadeAgua,
-          necessidadeLuz,
-          conteudoEducativo: conteudo,
-        });
-        toast.success(`Espécie "${nomePopular}" cadastrada no catálogo global!`);
-      }
+      await salvarEspecieMutation.mutateAsync({
+        nomePopular,
+        nomeCientifico,
+        tipo,
+        cicloDias: Number(cicloDias),
+        necessidadeAgua,
+        necessidadeLuz,
+      });
+      toast.success(
+        editing
+          ? `Espécie "${nomePopular}" atualizada.`
+          : `Espécie "${nomePopular}" cadastrada no catálogo global!`,
+      );
       setFormOpen(false);
     } catch (err) {
       setFormErro(err instanceof DomainError ? err.mensagem : "Erro ao salvar espécie.");
@@ -177,10 +150,29 @@ export function EspeciesPage() {
     setDeleteBlockedMsg(null);
   };
 
-  const confirmarExclusao = () => {
+  const alternarAtiva = async (esp: Especie) => {
+    try {
+      const res = await alternarEspecie.mutateAsync(esp);
+      toast.success(`${res.nomePopular} ${res.ativa ? "reativada" : "inativada"}.`);
+    } catch (err) {
+      toast.error(err instanceof DomainError ? err.mensagem : "Erro ao alterar espécie.");
+    }
+  };
+
+  const inativarPeloDialogo = async (esp: Especie) => {
+    try {
+      await inativarEspecieMutation.mutateAsync(esp.id);
+      toast.success(`Espécie "${esp.nomePopular}" inativada com segurança (RNF04).`);
+      setDeleteTarget(null);
+    } catch (err) {
+      toast.error(err instanceof DomainError ? err.mensagem : "Erro ao inativar espécie.");
+    }
+  };
+
+  const confirmarExclusao = async () => {
     if (!deleteTarget) return;
     try {
-      deleteEspecie(deleteTarget.id);
+      await excluirEspecieMutation.mutateAsync(deleteTarget.id);
       toast.success(`Espécie "${deleteTarget.nomePopular}" excluída.`);
       setDeleteTarget(null);
     } catch (err) {
@@ -237,6 +229,7 @@ export function EspeciesPage() {
                 <SelectItem value="erva_medicinal">Erva medicinal</SelectItem>
                 <SelectItem value="arvore_nativa">Árvore nativa</SelectItem>
                 <SelectItem value="tempero">Tempero</SelectItem>
+                <SelectItem value="outro">Outro</SelectItem>
                 <SelectItem value="frutifera">Frutífera</SelectItem>
               </SelectGroup>
             </SelectContent>
@@ -259,6 +252,13 @@ export function EspeciesPage() {
         </div>
       </div>
 
+      {isError ? (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {error instanceof DomainError ? error.mensagem : "Não foi possível carregar as espécies."}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {/* Grade de Espécies */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {especiesFiltradas.length === 0 ? (
@@ -363,12 +363,7 @@ export function EspeciesPage() {
                       size="icon-sm"
                       variant="ghost"
                       aria-label={esp.ativa ? `Inativar ${esp.nomePopular}` : `Reativar ${esp.nomePopular}`}
-                      onClick={() => {
-                        const res = toggleEspecieAtiva(esp.id);
-                        toast.success(
-                          `${res.nomePopular} ${res.ativa ? "reativada" : "inativada"}.`,
-                        );
-                      }}
+                      onClick={() => alternarAtiva(esp)}
                     >
                       <Power />
                     </Button>
@@ -454,6 +449,7 @@ export function EspeciesPage() {
                       <SelectItem value="frutifera">Frutífera</SelectItem>
                       <SelectItem value="arvore_nativa">Árvore nativa</SelectItem>
                       <SelectItem value="tempero">Tempero</SelectItem>
+                      <SelectItem value="outro">Outro</SelectItem>
                     </SelectGroup>
                   </SelectContent>
                 </Select>
@@ -512,38 +508,6 @@ export function EspeciesPage() {
               </div>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="esp-resumo">Resumo educativo</Label>
-              <Textarea
-                id="esp-resumo"
-                rows={2}
-                value={resumoEdu}
-                onChange={(e) => setResumoEdu(e.target.value)}
-                placeholder="Breve descrição agronômica e ambiental..."
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="esp-solo">Preparo do solo</Label>
-                <Textarea
-                  id="esp-solo"
-                  rows={2}
-                  value={preparoSolo}
-                  onChange={(e) => setPreparoSolo(e.target.value)}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="esp-rega">Dicas de irrigação</Label>
-                <Textarea
-                  id="esp-rega"
-                  rows={2}
-                  value={dicasRega}
-                  onChange={(e) => setDicasRega(e.target.value)}
-                />
-              </div>
-            </div>
-
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>
                 Cancelar
@@ -573,11 +537,7 @@ export function EspeciesPage() {
             {deleteBlockedMsg && deleteTarget ? (
               <Button
                 type="button"
-                onClick={() => {
-                  toggleEspecieAtiva(deleteTarget.id);
-                  toast.success(`Espécie "${deleteTarget.nomePopular}" inativada com segurança (RNF04).`);
-                  setDeleteTarget(null);
-                }}
+                onClick={() => inativarPeloDialogo(deleteTarget)}
               >
                 Inativar espécie
               </Button>

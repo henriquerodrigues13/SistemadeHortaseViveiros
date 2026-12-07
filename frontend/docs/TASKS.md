@@ -41,11 +41,11 @@ Instruções para o agente que vai executar. Leia primeiro `PLANO_ADAPTACAO_FRON
   - Pronto quando: login, logout, expiração de token e cadastro de administrador funcionam contra a API; menu muda por perfil.
 
 ### Fase 2 · Hortas e espécies
-- [ ] **A2.1** `services/api/hortas.ts` + mapeador. `GET/POST /hortas`, `GET/PUT/DELETE /hortas/{id}`, `PATCH /hortas/{id}/inativar`. Usar `ocupacao` e `capacidade_livre`. `PUT` parcial: enviar só o que mudou.
-- [ ] **A2.2** Ligar `HortasPage`. Ocultar "reativar" e filtro de inativas (plano 3.5). Mostrar `mensagem` ao excluir horta com plantios.
-- [ ] **A2.3** `services/api/especies.ts` + mapeador (tipos: `erva_medicinal`→`medicinal`, `frutifera`→`fruta`, `arvore_nativa`→`arvore`). Busca via `?busca=`; `?incluir_inativas=`; reativar com `PUT ativo: true`.
-- [ ] **A2.4** Ligar `EspeciesPage`. Ocultar "intervalo personalizado" (plano 3.5).
-- [ ] **A2.5** Mover conteúdo educativo e imagens para `src/content/especies-conteudo.ts`, por nome popular normalizado, com padrão para espécie nova. `EducacaoPage` e `EspecieDetailSheet` leem de lá.
+- [x] **A2.1** `services/api/hortas.ts` + mapeador. `GET/POST /hortas`, `GET/PUT/DELETE /hortas/{id}`, `PATCH /hortas/{id}/inativar`. Usar `ocupacao` e `capacidade_livre`. `PUT` parcial: enviar só o que mudou.
+- [x] **A2.2** Ligar `HortasPage`. Ocultar "reativar" e filtro de inativas (plano 3.5). Mostrar `mensagem` ao excluir horta com plantios.
+- [x] **A2.3** `services/api/especies.ts` + mapeador (tipos: `erva_medicinal`→`medicinal`, `frutifera`→`fruta`, `arvore_nativa`→`arvore`). Busca via `?busca=`; `?incluir_inativas=`; reativar com `PUT ativo: true`.
+- [x] **A2.4** Ligar `EspeciesPage`. Ocultar "intervalo personalizado" (plano 3.5).
+- [x] **A2.5** Mover conteúdo educativo e imagens para `src/content/especies-conteudo.ts`, por nome popular normalizado, com padrão para espécie nova. `EducacaoPage` e `EspecieDetailSheet` leem de lá.
   - Pronto quando: CRUD de hortas e espécies funciona nos 3 perfis e a página de Educação segue completa.
 
 ### Fase 3 · Plantios, cronograma e irrigações

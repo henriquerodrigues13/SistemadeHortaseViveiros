@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { AGUA_LABEL, LUZ_LABEL, TIPO_ESPECIE_LABEL } from "@/domain/labels";
 import { searchSpecies } from "@/domain/rules";
 import type { Especie } from "@/domain/types";
-import { useSemeia } from "@/services/store";
+import { useEspecies } from "@/services/api/hooks";
 
 const GUIAS_PRATICOS = [
   {
@@ -33,15 +33,13 @@ const GUIAS_PRATICOS = [
 ];
 
 export function EducacaoPage() {
-  const { db } = useSemeia();
+  // Só espécies ativas: a API lista por padrão apenas as ativas.
+  const { data: especiesApi = [] } = useEspecies();
   const [busca, setBusca] = useState("");
   const [selecionada, setSelecionada] = useState<Especie | null>(null);
   const reducedMotion = usePrefersReducedMotion();
 
-  const especies = useMemo(() => {
-    const lista = (db?.especies ?? []).filter((e) => e.ativa);
-    return searchSpecies(lista, busca);
-  }, [db?.especies, busca]);
+  const especies = useMemo(() => searchSpecies(especiesApi, busca), [especiesApi, busca]);
 
   return (
     <div className="flex flex-col gap-6">
