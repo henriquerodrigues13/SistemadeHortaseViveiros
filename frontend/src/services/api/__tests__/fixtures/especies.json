@@ -1,0 +1,14 @@
+[
+  {
+    "id": 1,
+    "nome_popular": "Probe4 Esp",
+    "nome_cientifico": null,
+    "tipo": "hortalica",
+    "ciclo_dias": 20,
+    "necessidade_agua": "alta",
+    "necessidade_luz": "sol_pleno",
+    "dicas_cultivo": null,
+    "ativo": false,
+    "frequencia_irrigacao": "2 vezes por dia (manhã e tarde)"
+  }
+]

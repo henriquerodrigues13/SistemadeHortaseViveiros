@@ -1,0 +1,389 @@
+{
+  "id": 1,
+  "especie_id": 1,
+  "horta_id": 2,
+  "data_plantio": "2026-11-01",
+  "quantidade": 40,
+  "data_prevista_colheita": "2026-11-21",
+  "situacao": "colhido",
+  "irrigacoes": [
+    {
+      "id": 1,
+      "data_prevista": "2026-11-01",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 2,
+      "data_prevista": "2026-11-01",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 3,
+      "data_prevista": "2026-11-02",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 4,
+      "data_prevista": "2026-11-02",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 5,
+      "data_prevista": "2026-11-03",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 6,
+      "data_prevista": "2026-11-03",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 7,
+      "data_prevista": "2026-11-04",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 8,
+      "data_prevista": "2026-11-04",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 9,
+      "data_prevista": "2026-11-05",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 10,
+      "data_prevista": "2026-11-05",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 11,
+      "data_prevista": "2026-11-06",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 12,
+      "data_prevista": "2026-11-06",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 13,
+      "data_prevista": "2026-11-07",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 14,
+      "data_prevista": "2026-11-07",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 15,
+      "data_prevista": "2026-11-08",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 16,
+      "data_prevista": "2026-11-08",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 17,
+      "data_prevista": "2026-11-09",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 18,
+      "data_prevista": "2026-11-09",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 19,
+      "data_prevista": "2026-11-10",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 20,
+      "data_prevista": "2026-11-10",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 21,
+      "data_prevista": "2026-11-11",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 22,
+      "data_prevista": "2026-11-11",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 23,
+      "data_prevista": "2026-11-12",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 24,
+      "data_prevista": "2026-11-12",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 25,
+      "data_prevista": "2026-11-13",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 26,
+      "data_prevista": "2026-11-13",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 27,
+      "data_prevista": "2026-11-14",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 28,
+      "data_prevista": "2026-11-14",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 29,
+      "data_prevista": "2026-11-15",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 30,
+      "data_prevista": "2026-11-15",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 31,
+      "data_prevista": "2026-11-16",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 32,
+      "data_prevista": "2026-11-16",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 33,
+      "data_prevista": "2026-11-17",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 34,
+      "data_prevista": "2026-11-17",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 35,
+      "data_prevista": "2026-11-18",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 36,
+      "data_prevista": "2026-11-18",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 37,
+      "data_prevista": "2026-11-19",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 38,
+      "data_prevista": "2026-11-19",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 39,
+      "data_prevista": "2026-11-20",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 40,
+      "data_prevista": "2026-11-20",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 41,
+      "data_prevista": "2026-11-21",
+      "turno": "manha",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    },
+    {
+      "id": 42,
+      "data_prevista": "2026-11-21",
+      "turno": "tarde",
+      "data_realizada": null,
+      "usuario_id": null,
+      "usuario_nome": null,
+      "status": "atrasada"
+    }
+  ]
+}

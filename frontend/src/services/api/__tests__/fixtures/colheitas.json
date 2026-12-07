@@ -1,0 +1,46 @@
+[
+  {
+    "id": 1,
+    "plantio_id": 1,
+    "quantidade": 1.5,
+    "unidade": "kg",
+    "data": "2026-12-07",
+    "destino": "consumo",
+    "usuario_id": 7,
+    "usuario_nome": "Teste Fase Dois",
+    "situacao_plantio": "colhido"
+  },
+  {
+    "id": 2,
+    "plantio_id": 1,
+    "quantidade": 500,
+    "unidade": "kg",
+    "data": "2026-12-07",
+    "destino": "consumo",
+    "usuario_id": 7,
+    "usuario_nome": "Teste Fase Dois",
+    "situacao_plantio": "colhido"
+  },
+  {
+    "id": 3,
+    "plantio_id": 1,
+    "quantidade": 2,
+    "unidade": "maco",
+    "data": "2026-12-07",
+    "destino": "outro",
+    "usuario_id": 7,
+    "usuario_nome": "Teste Fase Dois",
+    "situacao_plantio": "colhido"
+  },
+  {
+    "id": 4,
+    "plantio_id": 1,
+    "quantidade": 1,
+    "unidade": "kg",
+    "data": "2026-12-07",
+    "destino": "consumo",
+    "usuario_id": 7,
+    "usuario_nome": "Teste Fase Dois",
+    "situacao_plantio": "colhido"
+  }
+]

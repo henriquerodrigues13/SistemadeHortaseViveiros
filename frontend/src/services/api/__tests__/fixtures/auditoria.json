@@ -1,0 +1,57 @@
+[
+  {
+    "id": 10,
+    "entidade": "plantio",
+    "id_registro": 1,
+    "operacao": "alterar",
+    "data_hora": "2026-12-07T22:28:54",
+    "usuario_id": 7,
+    "usuario_nome": "Teste Fase Dois",
+    "horta_id": 2,
+    "detalhes": "colheita 4 registrada (1 kg, consumo, em 2026-12-07); situação: colhido parcialmente → colhido"
+  },
+  {
+    "id": 9,
+    "entidade": "plantio",
+    "id_registro": 1,
+    "operacao": "alterar",
+    "data_hora": "2026-12-07T22:28:54",
+    "usuario_id": 7,
+    "usuario_nome": "Teste Fase Dois",
+    "horta_id": 2,
+    "detalhes": "colheita 3 registrada (2 maco, outro, em 2026-12-07); situação: colhido parcialmente → colhido parcialmente"
+  },
+  {
+    "id": 8,
+    "entidade": "plantio",
+    "id_registro": 1,
+    "operacao": "alterar",
+    "data_hora": "2026-12-07T22:28:53",
+    "usuario_id": 7,
+    "usuario_nome": "Teste Fase Dois",
+    "horta_id": 2,
+    "detalhes": "colheita 2 registrada (500 kg, consumo, em 2026-12-07); situação: colhido parcialmente → colhido parcialmente"
+  },
+  {
+    "id": 7,
+    "entidade": "plantio",
+    "id_registro": 1,
+    "operacao": "alterar",
+    "data_hora": "2026-12-07T22:28:53",
+    "usuario_id": 7,
+    "usuario_nome": "Teste Fase Dois",
+    "horta_id": 2,
+    "detalhes": "colheita 1 registrada (1.5 kg, consumo, em 2026-12-07); situação: em andamento → colhido parcialmente"
+  },
+  {
+    "id": 6,
+    "entidade": "plantio",
+    "id_registro": 1,
+    "operacao": "criar",
+    "data_hora": "2026-12-07T22:28:53",
+    "usuario_id": 7,
+    "usuario_nome": "Teste Fase Dois",
+    "horta_id": 2,
+    "detalhes": "Probe4 Esp, quantidade 40, plantio em 2026-11-01, colheita prevista em 2026-11-21, 42 irrigações previstas"
+  }
+]

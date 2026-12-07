@@ -79,11 +79,11 @@ Instruções para o agente que vai executar. Leia primeiro `PLANO_ADAPTACAO_FRON
   - Pronto quando: `typecheck`, `test` e `build` passam e não resta import de `store`.
 
 ### Fase 8 · Testes
-- [ ] **A8.1** Testes dos mapeadores com respostas reais da API (perfil, situação, tipos, unidades, destinos, nulos).
-- [ ] **A8.2** Testes do cliente HTTP (token enviado, 401 limpa sessão, erro vira `DomainError`).
-- [ ] **A8.3** Testes de tela: login, plantio com erro de capacidade, colheita com `encerra_plantio`, doação com estoque excedido.
-- [ ] **A8.4** Remover os testes de `rules.ts` que perderam o sentido; manter os de formatadores.
-- [ ] **A8.5** Executar o roteiro de aceite (seção 7 do plano) localmente e registrar o resultado.
+- [x] **A8.1** Testes dos mapeadores com respostas reais da API (perfil, situação, tipos, unidades, destinos, nulos).
+- [x] **A8.2** Testes do cliente HTTP (token enviado, 401 limpa sessão, erro vira `DomainError`).
+- [x] **A8.3** Testes de tela: login, plantio com erro de capacidade, colheita com `encerra_plantio`, doação com estoque excedido.
+- [x] **A8.4** Remover os testes de `rules.ts` que perderam o sentido; manter os de formatadores.
+- [ ] **A8.5** Executar o roteiro de aceite (seção 7 do plano) localmente e registrar o resultado. *Parcial: passos 2–10 da API executados (35/35) em banco descartável; passos de tela (1, 2, 11, 12 e a parte visual) pendentes.*
   - Pronto quando: suíte verde e roteiro cumprido.
 
 ---
