@@ -18,14 +18,9 @@ export type SituacaoPlantio = "em_andamento" | "colhido_parcialmente" | "colhido
 
 export type StatusIrrigacao = "pendente" | "realizada" | "atrasada";
 
-export type UnidadeColheita = "kg" | "macos" | "unidades" | "caixas";
+export type UnidadeColheita = "kg" | "g" | "macos" | "unidades" | "caixas";
 
-export type DestinoColheita =
-  | "consumo_comunitario"
-  | "doacao_familias"
-  | "merenda_escolar"
-  | "feira_solidaria"
-  | "banco_sementes";
+export type DestinoColheita = "consumo" | "venda" | "doacao" | "troca" | "outro";
 
 export type TipoMovimentacaoMuda = "plantio" | "doacao";
 

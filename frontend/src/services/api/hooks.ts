@@ -1,5 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Especie, Horta, Irrigacao, LoteMudas, Plantio } from "@/domain/types";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { AlertaOperacional, Colheita, Especie, Horta, Irrigacao, LoteMudas, Plantio } from "@/domain/types";
+import { listarAlertas } from "./alertas";
+import { criarColheita, listarColheitas, resumoColheitas } from "./colheitas";
+import { alertaDaApi } from "./mappers/alerta";
+import {
+  colheitaDaApi,
+  type FormularioColheita,
+  formularioParaEntradaColheita,
+} from "./mappers/colheita";
 import {
   atualizarEspecie,
   criarEspecie,
@@ -46,6 +54,9 @@ const CHAVE_HORTAS = ["hortas"] as const;
 const CHAVE_ESPECIES = ["especies"] as const;
 const CHAVE_AGENDA = ["agenda"] as const;
 const CHAVE_LOTES = ["lotes"] as const;
+const CHAVE_COLHEITAS = ["colheitas"] as const;
+const CHAVE_ALERTAS = ["alertas"] as const;
+const CHAVE_RESUMO_COLHEITAS = ["resumo-colheitas"] as const;
 
 /** Hortas ativas, já no modelo das telas (a API não lista inativas). */
 export function useHortas() {
@@ -199,12 +210,15 @@ export function useLotes() {
   });
 }
 
-/** Invalida a agenda e as hortas: plantios mudam a ocupação das hortas. */
-function invalidarPlantios(qc: ReturnType<typeof useQueryClient>) {
+/** Invalida tudo que um plantio, uma irrigação ou uma colheita altera. */
+function invalidarOperacao(qc: ReturnType<typeof useQueryClient>) {
   return Promise.all([
     qc.invalidateQueries({ queryKey: CHAVE_AGENDA }),
     qc.invalidateQueries({ queryKey: CHAVE_HORTAS }),
     qc.invalidateQueries({ queryKey: CHAVE_LOTES }),
+    qc.invalidateQueries({ queryKey: CHAVE_ALERTAS }),
+    qc.invalidateQueries({ queryKey: CHAVE_COLHEITAS }),
+    qc.invalidateQueries({ queryKey: CHAVE_RESUMO_COLHEITAS }),
   ]);
 }
 
@@ -213,7 +227,7 @@ export function useCriarPlantio() {
   return useMutation({
     mutationFn: async (form: FormularioPlantio): Promise<Plantio> =>
       plantioDaApi(await criarPlantio(formularioParaEntradaPlantio(form))),
-    onSuccess: () => invalidarPlantios(qc),
+    onSuccess: () => invalidarOperacao(qc),
   });
 }
 
@@ -222,7 +236,7 @@ export function useAlterarDataPlantio() {
   return useMutation({
     mutationFn: async ({ id, dataPlantio }: { id: string; dataPlantio: string }): Promise<Plantio> =>
       plantioDaApi(await atualizarPlantio(Number(id), { data_plantio: dataPlantio })),
-    onSuccess: () => invalidarPlantios(qc),
+    onSuccess: () => invalidarOperacao(qc),
   });
 }
 
@@ -230,7 +244,7 @@ export function useExcluirPlantio() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => excluirPlantio(Number(id)),
-    onSuccess: () => invalidarPlantios(qc),
+    onSuccess: () => invalidarOperacao(qc),
   });
 }
 
@@ -238,7 +252,7 @@ export function useRealizarIrrigacao() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => realizarIrrigacao(Number(id)),
-    onSuccess: () => qc.invalidateQueries({ queryKey: CHAVE_AGENDA }),
+    onSuccess: () => invalidarOperacao(qc),
   });
 }
 
@@ -246,6 +260,62 @@ export function useDesfazerIrrigacao() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => desfazerIrrigacao(Number(id)),
-    onSuccess: () => qc.invalidateQueries({ queryKey: CHAVE_AGENDA }),
+    onSuccess: () => invalidarOperacao(qc),
+  });
+}
+
+/** Alertas de irrigação e colheita, já ordenados e com texto da API. */
+export function useAlertas(hortaId?: string) {
+  return useQuery({
+    queryKey: [...CHAVE_ALERTAS, hortaId ?? "todas"],
+    queryFn: async (): Promise<AlertaOperacional[]> =>
+      (await listarAlertas(hortaId ? Number(hortaId) : undefined)).alertas.map(alertaDaApi),
+  });
+}
+
+/**
+ * Colheitas de todos os plantios. A API lista por plantio: uma consulta por plantio,
+ * cada uma com cache próprio.
+ */
+export function useColheitas() {
+  const { data: agenda } = useAgenda();
+  const plantios = agenda?.plantios ?? [];
+  const consultas = useQueries({
+    queries: plantios.map((p) => ({
+      queryKey: [...CHAVE_COLHEITAS, p.id],
+      queryFn: async (): Promise<Colheita[]> =>
+        (await listarColheitas(Number(p.id))).map((c) => colheitaDaApi(c, p)),
+    })),
+  });
+  return {
+    data: consultas.flatMap((c) => c.data ?? []),
+    isLoading: consultas.some((c) => c.isLoading),
+  };
+}
+
+export function useCriarColheita() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (form: FormularioColheita) =>
+      criarColheita(formularioParaEntradaColheita(form)),
+    onSuccess: () => invalidarOperacao(qc),
+  });
+}
+
+/** Resumo de produção por espécie e unidade (as unidades não se somam). */
+export function useResumoColheitas() {
+  return useQuery({
+    queryKey: CHAVE_RESUMO_COLHEITAS,
+    queryFn: () => resumoColheitas(),
+  });
+}
+
+/** Liga ou desliga o resumo diário por e-mail de uma horta (campo `notificacao_email`). */
+export function useAlternarNotificacaoHorta() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ativa }: { id: string; ativa: boolean }) =>
+      atualizarHorta(id, { notificacao_email: ativa }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: CHAVE_HORTAS }),
   });
 }

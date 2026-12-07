@@ -56,9 +56,9 @@ Instruções para o agente que vai executar. Leia primeiro `PLANO_ADAPTACAO_FRON
   - Pronto quando: registrar plantio gera o cronograma, marcar e desfazer irrigação funciona, erro de capacidade mostra o número.
 
 ### Fase 4 · Colheitas e alertas
-- [ ] **A4.1** `services/api/colheitas.ts`: `POST /colheitas`, `GET /colheitas?plantio_id=`, `GET /colheitas/resumo`. Unidades: `macos`→`maco`, `unidades`→`unidade`, `caixas`→`caixa`. Destinos: adotar `consumo`, `venda`, `doacao`, `troca`, `outro` com rótulos em português. Quantidade com até 2 casas, como número JSON.
-- [ ] **A4.2** Acrescentar ao formulário de colheita a pergunta "É a última colheita?" que envia `encerra_plantio`. Não somar unidades diferentes no resumo.
-- [ ] **A4.3** `services/api/alertas.ts`: `GET /alertas` (`?horta_id=`). Substituir `buildUrgentAlerts`. Painel e `AlertasPage` mostram cor **e** texto; usar `irrigacao_id` para registrar a rega.
+- [x] **A4.1** `services/api/colheitas.ts`: `POST /colheitas`, `GET /colheitas?plantio_id=`, `GET /colheitas/resumo`. Unidades: `macos`→`maco`, `unidades`→`unidade`, `caixas`→`caixa`. Destinos: adotar `consumo`, `venda`, `doacao`, `troca`, `outro` com rótulos em português. Quantidade com até 2 casas, como número JSON.
+- [x] **A4.2** Acrescentar ao formulário de colheita a pergunta "É a última colheita?" que envia `encerra_plantio`. Não somar unidades diferentes no resumo.
+- [x] **A4.3** `services/api/alertas.ts`: `GET /alertas` (`?horta_id=`). Substituir `buildUrgentAlerts`. Painel e `AlertasPage` mostram cor **e** texto; usar `irrigacao_id` para registrar a rega.
   - Pronto quando: painel, alertas e resumo refletem a API; o plantio muda de situação conforme `encerra_plantio`.
 
 ### Fase 5 · Viveiro

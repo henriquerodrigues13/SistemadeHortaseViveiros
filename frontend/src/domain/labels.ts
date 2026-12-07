@@ -56,15 +56,16 @@ export const STATUS_IRRIGACAO_LABEL: Record<StatusIrrigacao, string> = {
 
 export const UNIDADE_COLHEITA_LABEL: Record<UnidadeColheita, string> = {
   kg: "kg",
+  g: "g",
   macos: "maços",
   unidades: "unidades",
   caixas: "caixas",
 };
 
 export const DESTINO_COLHEITA_LABEL: Record<DestinoColheita, string> = {
-  consumo_comunitario: "Consumo comunitário",
-  doacao_familias: "Doação a famílias",
-  merenda_escolar: "Merenda escolar",
-  feira_solidaria: "Feira solidária",
-  banco_sementes: "Banco de sementes",
+  consumo: "Consumo",
+  venda: "Venda",
+  doacao: "Doação",
+  troca: "Troca",
+  outro: "Outro",
 };

@@ -122,6 +122,8 @@ Esta é a **lista fechada** de alterações de interface aceitas, porque a API n
 | Resumo educativo, preparo do solo e dicas de irrigação (formulário de espécie) | a API não guarda esses textos; o conteúdo educativo é estático (A2.5) | ocultar os três campos no formulário |
 | Opção "Outro" no tipo de espécie | a API aceita `outro` e as espécies podem ter esse tipo | acrescentar a opção nos filtros e no formulário |
 | Canteiro / bancada (formulário de plantio, cartões e cronograma) | a API não tem canteiro | ocultar o campo; a linha some quando não há valor |
+| Observações da colheita | a API não tem o campo | ocultar o campo no formulário de colheita |
+| Destinos da colheita | a API aceita consumo, venda, doacao, troca e outro | adotar esses cinco destinos, com rótulos em português |
 
 Tudo o que não está nesta tabela (cores, espaçamentos, textos de interface, ordem dos itens, animações) **não deve ser tocado**.
 

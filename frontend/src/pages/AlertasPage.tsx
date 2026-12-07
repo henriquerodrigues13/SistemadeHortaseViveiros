@@ -20,19 +20,20 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDateBr, formatDateTimeBr } from "@/domain/rules";
 import { DomainError } from "@/domain/types";
 import { useSemeia } from "@/services/store";
+import {
+  useAlertas,
+  useAlternarNotificacaoHorta,
+  useHortas,
+  useRealizarIrrigacao,
+} from "@/services/api/hooks";
 import { cn } from "@/lib/utils";
 
 export function AlertasPage() {
-  const {
-    currentUser,
-    visibleHortas,
-    urgentAlerts,
-    visibleLogsEmail,
-    registerIrrigacao,
-    updateHorta,
-    dispatchDailySummaryEmail,
-    retryEmailLog,
-  } = useSemeia();
+  const { currentUser, visibleLogsEmail, dispatchDailySummaryEmail, retryEmailLog } = useSemeia();
+  const { data: visibleHortas = [] } = useHortas();
+  const { data: urgentAlerts = [] } = useAlertas();
+  const realizarIrrigacaoMutation = useRealizarIrrigacao();
+  const alternarNotificacao = useAlternarNotificacaoHorta();
 
   const [previewLogId, setPreviewLogId] = useState<string | null>(null);
   const canToggleEmail = currentUser?.perfil !== "responsavel";
@@ -124,7 +125,7 @@ export function AlertasPage() {
                         </Badge>
                       </div>
                       <span className="text-xs text-muted-foreground">
-                        {alerta.hortaNome} · {alerta.canteiro} · Previsto para{" "}
+                        {alerta.hortaNome}{alerta.canteiro ? ` · ${alerta.canteiro}` : ""} · Previsto para{" "}
                         <strong className="font-mono text-foreground">
                           {formatDateBr(alerta.dataPrevista)}
                         </strong>
@@ -135,9 +136,13 @@ export function AlertasPage() {
                       <Button
                         type="button"
                         size="sm"
-                        onClick={() => {
-                          registerIrrigacao(alerta.irrigacaoId!);
-                          toast.success(`Irrigação de ${alerta.especieNome} concluída.`);
+                        onClick={async () => {
+                          try {
+                            await realizarIrrigacaoMutation.mutateAsync(alerta.irrigacaoId!);
+                            toast.success(`Irrigação de ${alerta.especieNome} concluída.`);
+                          } catch (err) {
+                            toast.error(err instanceof DomainError ? err.mensagem : "Não foi possível registrar a rega.");
+                          }
                         }}
                         className="min-h-11 sm:min-h-9 shrink-0 bg-[var(--water)] hover:bg-[var(--water)]/90 text-white"
                       >
@@ -186,11 +191,15 @@ export function AlertasPage() {
                       <label className="flex items-center gap-2 text-xs text-muted-foreground mr-2 cursor-pointer">
                         <Switch
                           checked={h.notificacaoEmailAtiva}
-                          onCheckedChange={(checked) => {
-                            updateHorta(h.id, { notificacaoEmailAtiva: checked });
-                            toast.success(
-                              `Resumo diário ${checked ? "habilitado" : "desabilitado"} para ${h.nome}.`,
-                            );
+                          onCheckedChange={async (checked) => {
+                            try {
+                              await alternarNotificacao.mutateAsync({ id: h.id, ativa: checked });
+                              toast.success(
+                                `Resumo diário ${checked ? "habilitado" : "desabilitado"} para ${h.nome}.`,
+                              );
+                            } catch (err) {
+                              toast.error(err instanceof DomainError ? err.mensagem : "Não foi possível alterar o resumo.");
+                            }
                           }}
                         />
                         <span>Ativar envio diário</span>

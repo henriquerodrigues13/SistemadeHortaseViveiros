@@ -32,7 +32,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   DESTINO_COLHEITA_LABEL,
@@ -42,13 +41,23 @@ import { formatDateBr, toIsoDate } from "@/domain/rules";
 import {
   type DestinoColheita,
   DomainError,
-  type SituacaoPlantio,
   type UnidadeColheita,
 } from "@/domain/types";
-import { useSemeia } from "@/services/store";
+import {
+  useAgenda,
+  useColheitas,
+  useCriarColheita,
+  useEspecies,
+  useHortas,
+} from "@/services/api/hooks";
 
 export function ColheitasPage() {
-  const { db, visibleHortas, visiblePlantios, visibleColheitas, registerColheita } = useSemeia();
+  const { data: hortas = [] } = useHortas();
+  const { data: especiesTodas = [] } = useEspecies({ incluirInativas: true });
+  const { data: agenda } = useAgenda();
+  const plantios = agenda?.plantios ?? [];
+  const { data: colheitas = [] } = useColheitas();
+  const criarColheitaMutation = useCriarColheita();
   const reducedMotion = usePrefersReducedMotion();
 
   const [hortaFiltro, setHortaFiltro] = useState("todas");
@@ -59,36 +68,35 @@ export function ColheitasPage() {
   const [quantidade, setQuantidade] = useState("12");
   const [unidade, setUnidade] = useState<UnidadeColheita>("kg");
   const [dataColheita, setDataColheita] = useState(toIsoDate());
-  const [destino, setDestino] = useState<DestinoColheita>("doacao_familias");
-  const [situacaoResultante, setSituacaoResultante] = useState<SituacaoPlantio>("colhido_parcialmente");
-  const [observacoes, setObservacoes] = useState("");
+  const [destino, setDestino] = useState<DestinoColheita>("doacao");
+  const [ultimaColheita, setUltimaColheita] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [campoErro, setCampoErro] = useState<string | null>(null);
 
   const especieMap = useMemo(
-    () => new Map((db?.especies ?? []).map((e) => [e.id, e])),
-    [db?.especies],
+    () => new Map((especiesTodas ?? []).map((e) => [e.id, e])),
+    [especiesTodas],
   );
   const hortaMap = useMemo(
-    () => new Map(visibleHortas.map((h) => [h.id, h])),
-    [visibleHortas],
+    () => new Map(hortas.map((h) => [h.id, h])),
+    [hortas],
   );
   const plantioMap = useMemo(
-    () => new Map(visiblePlantios.map((p) => [p.id, p])),
-    [visiblePlantios],
+    () => new Map(plantios.map((p) => [p.id, p])),
+    [plantios],
   );
 
   const plantiosDisponiveis = useMemo(
-    () => visiblePlantios.filter((p) => p.situacao !== "colhido"),
-    [visiblePlantios],
+    () => plantios.filter((p) => p.situacao !== "colhido"),
+    [plantios],
   );
 
   const colheitasFiltradas = useMemo(
     () =>
       hortaFiltro === "todas"
-        ? visibleColheitas
-        : visibleColheitas.filter((c) => c.hortaId === hortaFiltro),
-    [visibleColheitas, hortaFiltro],
+        ? colheitas
+        : colheitas.filter((c) => c.hortaId === hortaFiltro),
+    [colheitas, hortaFiltro],
   );
 
   const unidadesDisponiveis = useMemo(() => {
@@ -117,29 +125,31 @@ export function ColheitasPage() {
     setQuantidade("10");
     setUnidade("kg");
     setDataColheita(toIsoDate());
-    setDestino("doacao_familias");
-    setSituacaoResultante("colhido_parcialmente");
-    setObservacoes("");
+    setDestino("doacao");
+    setUltimaColheita(false);
     setErro(null);
     setCampoErro(null);
     setModalOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErro(null);
     setCampoErro(null);
     try {
-      registerColheita({
+      await criarColheitaMutation.mutateAsync({
         plantioId: plantioId || plantiosDisponiveis[0]?.id || "",
         quantidade: Number(quantidade),
         unidade,
         dataColheita,
         destino,
-        situacaoResultante,
-        observacoes,
+        ultimaColheita,
       });
-      toast.success("Colheita registrada e situação do plantio atualizada.");
+      toast.success(
+        ultimaColheita
+          ? "Colheita registrada e plantio encerrado."
+          : "Colheita registrada e situação do plantio atualizada.",
+      );
       setModalOpen(false);
     } catch (err) {
       if (err instanceof DomainError) {
@@ -205,7 +215,7 @@ export function ColheitasPage() {
                 <SelectContent>
                   <SelectGroup>
                     <SelectItem value="todas">Todas as unidades</SelectItem>
-                    {visibleHortas.map((h) => (
+                    {hortas.map((h) => (
                       <SelectItem key={h.id} value={h.id}>
                         {h.nome}
                       </SelectItem>
@@ -338,7 +348,7 @@ export function ColheitasPage() {
           <DialogHeader>
             <DialogTitle className="font-display text-xl">Registrar colheita</DialogTitle>
             <DialogDescription>
-              Informe a quantidade positiva, unidade, destino e a situação resultante do plantio.
+              Informe a quantidade positiva, unidade, destino e se esta é a última colheita do plantio.
             </DialogDescription>
           </DialogHeader>
 
@@ -419,7 +429,7 @@ export function ColheitasPage() {
                   id="col-data"
                   type="date"
                   required
-                  aria-invalid={campoErro === "dataColheita"}
+                  aria-invalid={campoErro === "data"}
                   value={dataColheita}
                   onChange={(e) => setDataColheita(e.target.value)}
                 />
@@ -433,11 +443,11 @@ export function ColheitasPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      <SelectItem value="consumo_comunitario">Consumo comunitário</SelectItem>
-                      <SelectItem value="doacao_familias">Doação a famílias</SelectItem>
-                      <SelectItem value="merenda_escolar">Merenda escolar</SelectItem>
-                      <SelectItem value="feira_solidaria">Feira solidária</SelectItem>
-                      <SelectItem value="banco_sementes">Banco de sementes</SelectItem>
+                      <SelectItem value="consumo">Consumo</SelectItem>
+                      <SelectItem value="venda">Venda</SelectItem>
+                      <SelectItem value="doacao">Doação</SelectItem>
+                      <SelectItem value="troca">Troca</SelectItem>
+                      <SelectItem value="outro">Outro</SelectItem>
                     </SelectGroup>
                   </SelectContent>
                 </Select>
@@ -445,32 +455,21 @@ export function ColheitasPage() {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="col-sit">Situação do plantio após colheita</Label>
+              <Label htmlFor="col-sit">É a última colheita?</Label>
               <Select
-                value={situacaoResultante}
-                onValueChange={(v) => setSituacaoResultante(v as SituacaoPlantio)}
+                value={ultimaColheita ? "sim" : "nao"}
+                onValueChange={(v) => setUltimaColheita(v === "sim")}
               >
                 <SelectTrigger id="col-sit">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="colhido_parcialmente">Colhido parcialmente</SelectItem>
-                    <SelectItem value="colhido">Colhido integralmente (libera capacidade)</SelectItem>
+                    <SelectItem value="nao">Não, o plantio continua</SelectItem>
+                    <SelectItem value="sim">Sim, encerrar o plantio</SelectItem>
                   </SelectGroup>
                 </SelectContent>
               </Select>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="col-obs">Observações</Label>
-              <Textarea
-                id="col-obs"
-                rows={2}
-                value={observacoes}
-                onChange={(e) => setObservacoes(e.target.value)}
-                placeholder="Ex.: Lote entregue à cozinha comunitária"
-              />
             </div>
 
             <DialogFooter>

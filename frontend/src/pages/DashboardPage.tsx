@@ -43,27 +43,37 @@ import {
 import {
   diffDaysIso,
   formatDateBr,
-  getGardenCapacityUsage,
   getIrrigationComputedStatus,
   toIsoDate,
 } from "@/domain/rules";
 import type { UnidadeColheita } from "@/domain/types";
 import { useSemeia } from "@/services/store";
 import { cn } from "@/lib/utils";
+import { DomainError } from "@/domain/types";
+import {
+  useAgenda,
+  useAlertas,
+  useColheitas,
+  useEspecies,
+  useHortas,
+  useLotes,
+  useRealizarIrrigacao,
+  useResumoColheitas,
+} from "@/services/api/hooks";
+import { percentualOcupacao } from "@/services/api/mappers/horta";
 
 export function DashboardPage() {
-  const {
-    db,
-    currentUser,
-    visibleHortas,
-    visiblePlantios,
-    visibleIrrigacoes,
-    visibleColheitas,
-    visibleLotes,
-    visibleLogsEmail,
-    urgentAlerts,
-    registerIrrigacao,
-  } = useSemeia();
+  const { db, currentUser, visibleLogsEmail } = useSemeia();
+  const { data: visibleHortas = [] } = useHortas();
+  const { data: agenda } = useAgenda();
+  const visiblePlantios = agenda?.plantios ?? [];
+  const visibleIrrigacoes = agenda?.irrigacoes ?? [];
+  const { data: visibleColheitas = [] } = useColheitas();
+  const { data: visibleLotes = [] } = useLotes();
+  const { data: urgentAlerts = [] } = useAlertas();
+  const { data: especiesApi = [] } = useEspecies({ incluirInativas: true });
+  const { data: resumoColheitas = [] } = useResumoColheitas();
+  const realizarIrrigacaoMutation = useRealizarIrrigacao();
 
   const [hortaFiltro, setHortaFiltro] = useState<string>("todas");
   const [unidadeGrafico, setUnidadeGrafico] = useState<UnidadeColheita>("macos");
@@ -111,8 +121,8 @@ export function DashboardPage() {
   );
 
   const especieMap = useMemo(
-    () => new Map((db?.especies ?? []).map((e) => [e.id, e])),
-    [db?.especies],
+    () => new Map(especiesApi.map((e) => [e.id, e])),
+    [especiesApi],
   );
   const hortaMap = useMemo(
     () => new Map(visibleHortas.map((h) => [h.id, h])),
@@ -122,7 +132,7 @@ export function DashboardPage() {
   const ocupacao = useMemo(() => {
     const capTotal = hortasEscopo.reduce((acc, h) => acc + h.capacidadePlantas, 0);
     const usadas = hortasEscopo.reduce(
-      (acc, h) => acc + getGardenCapacityUsage(h, visiblePlantios).ocupadas,
+      (acc, h) => acc + (h.ocupacao ?? 0),
       0,
     );
     const percentual = capTotal > 0 ? Math.round((usadas / capTotal) * 100) : 0;
@@ -198,9 +208,13 @@ export function DashboardPage() {
     [plantiosEscopo],
   );
 
-  const handleRegaRapida = (irrigacaoId: string, especieNome: string) => {
-    registerIrrigacao(irrigacaoId);
-    toast.success(`Irrigação de ${especieNome} registrada e auditada.`);
+  const handleRegaRapida = async (irrigacaoId: string, especieNome: string) => {
+    try {
+      await realizarIrrigacaoMutation.mutateAsync(irrigacaoId);
+      toast.success(`Irrigação de ${especieNome} registrada e auditada.`);
+    } catch (err) {
+      toast.error(err instanceof DomainError ? err.mensagem : "Não foi possível registrar a rega.");
+    }
   };
 
   if (!currentUser || !db) return null;
@@ -304,7 +318,7 @@ export function DashboardPage() {
                         {alerta.especieNome}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {alerta.hortaNome} · {alerta.canteiro}
+                        {alerta.hortaNome}{alerta.canteiro ? ` · ${alerta.canteiro}` : ""}
                       </span>
                     </div>
                     <span className="text-xs text-muted-foreground tabular-nums">
@@ -404,7 +418,7 @@ export function DashboardPage() {
                   <AnimatedNumber value={plantiosAtivos.length} /> canteiro(s) em andamento
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {visibleColheitas.length} registro(s) padronizado(s) de colheita
+                  {resumoColheitas.reduce((acc, r) => acc + r.quantidade_colheitas, 0)} registro(s) padronizado(s) de colheita
                 </span>
               </div>
             </div>
@@ -491,7 +505,7 @@ export function DashboardPage() {
                             </span>
                           </div>
                           <span className="text-xs text-muted-foreground">
-                            {horta?.nome} · {p.canteiro} · {p.quantidade} plantas
+                            {horta?.nome}{p.canteiro ? ` · ${p.canteiro}` : ""} · {p.quantidade} plantas
                           </span>
                         </div>
                       </div>
@@ -618,7 +632,7 @@ export function DashboardPage() {
                           </Badge>
                         </div>
                         <span className="text-xs text-muted-foreground">
-                          {horta?.nome} · {plantio?.canteiro} ·{" "}
+                          {horta?.nome}{plantio?.canteiro ? ` · ${plantio.canteiro}` : ""} ·{" "}
                           <span className="font-mono text-foreground">{formatDateBr(irrigacao.dataPrevista)}</span>
                         </span>
                       </div>
@@ -650,7 +664,12 @@ export function DashboardPage() {
 
             <div className="divide-y divide-border">
               {hortasEscopo.map((h) => {
-                const cap = getGardenCapacityUsage(h, visiblePlantios);
+                // Ocupação vem da API (ocupacao e capacidade_livre da horta).
+                const cap = {
+                  ocupadas: h.ocupacao ?? 0,
+                  livre: h.capacidadeLivre ?? 0,
+                  percentual: percentualOcupacao(h),
+                };
                 const ultimoEmail = visibleLogsEmail.find((l) => l.hortaId === h.id);
                 return (
                   <div key={h.id} className="px-4 sm:px-5 py-3.5 flex flex-col gap-2">
