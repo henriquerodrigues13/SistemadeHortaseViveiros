@@ -124,6 +124,8 @@ Esta é a **lista fechada** de alterações de interface aceitas, porque a API n
 | Canteiro / bancada (formulário de plantio, cartões e cronograma) | a API não tem canteiro | ocultar o campo; a linha some quando não há valor |
 | Observações da colheita | a API não tem o campo | ocultar o campo no formulário de colheita |
 | Destinos da colheita | a API aceita consumo, venda, doacao, troca e outro | adotar esses cinco destinos, com rótulos em português |
+| Observações do lote de mudas | a API não tem o campo | ocultar o campo no cadastro do lote |
+| Destinar lote para plantio (baixa manual no viveiro) | a baixa para plantio sai do lote ao criar o plantio com lote; a API não tem essa rota | ocultar a escolha de finalidade e a horta destinatária; o diálogo fica só com doação |
 
 Tudo o que não está nesta tabela (cores, espaçamentos, textos de interface, ordem dos itens, animações) **não deve ser tocado**.
 

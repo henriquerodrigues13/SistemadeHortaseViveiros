@@ -34,115 +34,124 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
 import { formatDateBr, toIsoDate } from "@/domain/rules";
-import { DomainError, type LoteMudas, type TipoMovimentacaoMuda } from "@/domain/types";
-import { useSemeia } from "@/services/store";
+import { DomainError, type LoteMudas } from "@/domain/types";
+import {
+  useCriarLote,
+  useEspecies,
+  useHortas,
+  useLotes,
+  useMovimentacoes,
+  useRegistrarDoacao,
+} from "@/services/api/hooks";
+
+/** Mensagem do erro da API. Estoque excedido mostra o saldo que a API devolve em `detalhes`. */
+function mensagemDeErro(err: unknown, padrao: string): string {
+  if (!(err instanceof DomainError)) return padrao;
+  const saldo = err.detalhes.saldo;
+  if (typeof saldo === "number") {
+    return `Quantidade acima do estoque do lote. Saldo disponível: ${saldo} mudas.`;
+  }
+  return err.mensagem || padrao;
+}
 
 export function ViveiroPage() {
   const reducedMotion = usePrefersReducedMotion();
-  const {
-    db,
-    visibleHortas,
-    visibleLotes,
-    visibleMovimentacoes,
-    createLoteMudas,
-    registerMovimentacaoMuda,
-  } = useSemeia();
+  const { data: hortas = [] } = useHortas();
+  const { data: especiesTodas = [] } = useEspecies({ incluirInativas: true });
+  const { data: visibleLotes = [], error: erroLotes } = useLotes();
+  const { data: visibleMovimentacoes = [] } = useMovimentacoes();
+  const criarLoteMutation = useCriarLote();
+  const doacaoMutation = useRegistrarDoacao();
 
   const viveiros = useMemo(
-    () => visibleHortas.filter((h) => h.tipoUnidade === "viveiro"),
-    [visibleHortas],
+    () => hortas.filter((h) => h.tipoUnidade === "viveiro"),
+    [hortas],
   );
   const especiesAtivas = useMemo(
-    () => (db?.especies ?? []).filter((e) => e.ativa),
-    [db?.especies],
+    () => especiesTodas.filter((e) => e.ativa),
+    [especiesTodas],
   );
   const especieMap = useMemo(
-    () => new Map((db?.especies ?? []).map((e) => [e.id, e])),
-    [db?.especies],
+    () => new Map(especiesTodas.map((e) => [e.id, e])),
+    [especiesTodas],
   );
   const hortaMap = useMemo(
-    () => new Map(visibleHortas.map((h) => [h.id, h])),
-    [visibleHortas],
+    () => new Map(hortas.map((h) => [h.id, h])),
+    [hortas],
   );
 
-  // Novo Lote (RF22)
+  // Novo Lote (RF22). Observações não existem na API (plano, seção 3.5).
   const [novoOpen, setNovoOpen] = useState(false);
   const [viveiroId, setViveiroId] = useState("");
   const [especieId, setEspecieId] = useState("");
   const [qtdInicial, setQtdInicial] = useState("150");
   const [dataProducao, setDataProducao] = useState(toIsoDate());
-  const [obsLote, setObsLote] = useState("");
   const [erroLote, setErroLote] = useState<string | null>(null);
 
-  // Baixa / Doação (RF23, RF24, RNF11)
+  // Doação (RF23, RF24, RNF11). Só doação: a API não baixa lote para plantio por aqui.
   const [baixaLote, setBaixaLote] = useState<LoteMudas | null>(null);
-  const [tipoMov, setTipoMov] = useState<TipoMovimentacaoMuda>("doacao");
   const [qtdBaixa, setQtdBaixa] = useState("20");
-  const [destinoDesc, setDestinoDesc] = useState("");
-  const [hortaDestinoId, setHortaDestinoId] = useState("");
+  const [destinatario, setDestinatario] = useState("");
   const [dataMov, setDataMov] = useState(toIsoDate());
   const [erroBaixa, setErroBaixa] = useState<string | null>(null);
+
+  // Saldo atualizado: o lote aberto é relido da lista após cada operação.
+  const loteBaixa = baixaLote
+    ? (visibleLotes.find((l) => l.id === baixaLote.id) ?? baixaLote)
+    : null;
 
   const abrirNovoLote = () => {
     setViveiroId(viveiros[0]?.id ?? "");
     setEspecieId(especiesAtivas[0]?.id ?? "");
     setQtdInicial("120");
     setDataProducao(toIsoDate());
-    setObsLote("");
     setErroLote(null);
     setNovoOpen(true);
   };
 
-  const handleCreateLote = (e: React.FormEvent) => {
+  const handleCreateLote = async (e: React.FormEvent) => {
     e.preventDefault();
     setErroLote(null);
     try {
-      const novo = createLoteMudas({
+      const novo = await criarLoteMutation.mutateAsync({
         viveiroId: viveiroId || viveiros[0]?.id || "",
         especieId: especieId || especiesAtivas[0]?.id || "",
-        quantidadeInicial: Number(qtdInicial),
+        quantidade: Number(qtdInicial),
         dataProducao,
-        observacoes: obsLote,
       });
       toast.success(`Lote ${novo.codigo} cadastrado com ${novo.quantidadeInicial} mudas!`);
       setNovoOpen(false);
     } catch (err) {
-      setErroLote(err instanceof DomainError ? err.mensagem : "Erro ao cadastrar lote.");
+      setErroLote(mensagemDeErro(err, "Erro ao cadastrar lote."));
     }
   };
 
   const abrirBaixa = (lote: LoteMudas) => {
     setBaixaLote(lote);
-    setTipoMov("doacao");
     setQtdBaixa("20");
-    setDestinoDesc("");
-    setHortaDestinoId(visibleHortas[0]?.id ?? "");
+    setDestinatario("");
     setDataMov(toIsoDate());
     setErroBaixa(null);
   };
 
-  const handleBaixa = (e: React.FormEvent) => {
+  const handleBaixa = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!baixaLote) return;
     setErroBaixa(null);
     try {
-      registerMovimentacaoMuda({
+      await doacaoMutation.mutateAsync({
         loteId: baixaLote.id,
-        tipo: tipoMov,
-        quantidade: Number(qtdBaixa),
-        destinoDescricao:
-          tipoMov === "plantio" && hortaDestinoId
-            ? `Destino: ${hortaMap.get(hortaDestinoId)?.nome ?? ""} ${destinoDesc ? `(${destinoDesc})` : ""}`
-            : destinoDesc || "Doação comunitária",
-        hortaDestinoId: tipoMov === "plantio" ? hortaDestinoId : undefined,
-        dataMovimentacao: dataMov,
+        form: {
+          quantidade: Number(qtdBaixa),
+          destinatario,
+          data: dataMov,
+        },
       });
-      toast.success("Baixa de mudas registrada e estoque atualizado.");
+      toast.success("Doação de mudas registrada e estoque atualizado.");
       setBaixaLote(null);
     } catch (err) {
-      setErroBaixa(err instanceof DomainError ? err.mensagem : "Erro ao registrar saída.");
+      setErroBaixa(mensagemDeErro(err, "Erro ao registrar doação."));
     }
   };
 
@@ -228,6 +237,12 @@ export function ViveiroPage() {
           )}
         </div>
       </section>
+
+      {erroLotes ? (
+        <Alert variant="destructive">
+          <AlertDescription>{erroLotes.message}</AlertDescription>
+        </Alert>
+      ) : null}
 
       <Tabs defaultValue="lotes" className="flex flex-col gap-4">
         <TabsList className="self-start max-w-full flex-wrap h-auto">
@@ -451,17 +466,6 @@ export function ViveiroPage() {
               </div>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="viv-obs">Observações</Label>
-              <Textarea
-                id="viv-obs"
-                rows={2}
-                value={obsLote}
-                onChange={(e) => setObsLote(e.target.value)}
-                placeholder="Ex.: Bandejas de 128 células"
-              />
-            </div>
-
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setNovoOpen(false)}>
                 Cancelar
@@ -477,11 +481,11 @@ export function ViveiroPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-display text-xl">
-              Baixa de mudas · {baixaLote?.codigo}
+              Baixa de mudas · {loteBaixa?.codigo}
             </DialogTitle>
             <DialogDescription>
               Saldo disponível atual:{" "}
-              <strong className="font-mono text-foreground">{baixaLote?.saldoAtual} mudas</strong>.
+              <strong className="font-mono text-foreground">{loteBaixa?.saldoAtual} mudas</strong>.
               Operações que excedam o saldo são recusadas automaticamente.
             </DialogDescription>
           </DialogHeader>
@@ -493,57 +497,17 @@ export function ViveiroPage() {
               </Alert>
             ) : null}
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="bx-tipo">Finalidade</Label>
-                <Select
-                  value={tipoMov}
-                  onValueChange={(v) => setTipoMov(v as TipoMovimentacaoMuda)}
-                >
-                  <SelectTrigger id="bx-tipo">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="doacao">Doação à comunidade</SelectItem>
-                      <SelectItem value="plantio">Destinar para plantio</SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="bx-qtd">Quantidade</Label>
-                <Input
-                  id="bx-qtd"
-                  type="number"
-                  min={1}
-                  required
-                  value={qtdBaixa}
-                  onChange={(e) => setQtdBaixa(e.target.value)}
-                />
-              </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="bx-qtd">Quantidade</Label>
+              <Input
+                id="bx-qtd"
+                type="number"
+                min={1}
+                required
+                value={qtdBaixa}
+                onChange={(e) => setQtdBaixa(e.target.value)}
+              />
             </div>
-
-            {tipoMov === "plantio" ? (
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="bx-horta">Horta destinatária</Label>
-                <Select value={hortaDestinoId} onValueChange={setHortaDestinoId}>
-                  <SelectTrigger id="bx-horta">
-                    <SelectValue placeholder="Selecione a horta" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {visibleHortas.map((h) => (
-                        <SelectItem key={h.id} value={h.id}>
-                          {h.nome}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </div>
-            ) : null}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
@@ -560,8 +524,11 @@ export function ViveiroPage() {
                 <Label htmlFor="bx-dest">Descrição do destino</Label>
                 <Input
                   id="bx-dest"
-                  value={destinoDesc}
-                  onChange={(e) => setDestinoDesc(e.target.value)}
+                  required
+                  minLength={2}
+                  maxLength={100}
+                  value={destinatario}
+                  onChange={(e) => setDestinatario(e.target.value)}
                   placeholder="Ex.: Famílias do Bairro São João"
                 />
               </div>

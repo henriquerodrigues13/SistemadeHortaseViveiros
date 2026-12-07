@@ -62,8 +62,8 @@ Instruções para o agente que vai executar. Leia primeiro `PLANO_ADAPTACAO_FRON
   - Pronto quando: painel, alertas e resumo refletem a API; o plantio muda de situação conforme `encerra_plantio`.
 
 ### Fase 5 · Viveiro
-- [ ] **A5.1** `services/api/lotes.ts`: `POST/GET /lotes-mudas`, `GET /lotes-mudas/{id}`, `POST /lotes-mudas/{id}/doacoes`, `GET /lotes-mudas/{id}/movimentacoes` (usar `saldo_apos`).
-- [ ] **A5.2** Ligar `ViveiroPage`. Estoque excedido mostra `detalhes.saldo`. Ocultar editar e remover lote (plano 3.5). Tratar `destinatario` nulo.
+- [x] **A5.1** `services/api/lotes.ts`: `POST/GET /lotes-mudas`, `GET /lotes-mudas/{id}`, `POST /lotes-mudas/{id}/doacoes`, `GET /lotes-mudas/{id}/movimentacoes` (usar `saldo_apos`).
+- [x] **A5.2** Ligar `ViveiroPage`. Estoque excedido mostra `detalhes.saldo`. Ocultar editar e remover lote (plano 3.5). Tratar `destinatario` nulo.
   - Pronto quando: lote, doação e histórico funcionam e o saldo nunca aparece negativo.
 
 ### Fase 6 · Responsáveis e auditoria

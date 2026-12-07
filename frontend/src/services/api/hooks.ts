@@ -1,5 +1,14 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AlertaOperacional, Colheita, Especie, Horta, Irrigacao, LoteMudas, Plantio } from "@/domain/types";
+import type {
+  AlertaOperacional,
+  Colheita,
+  Especie,
+  Horta,
+  Irrigacao,
+  LoteMudas,
+  MovimentacaoMuda,
+  Plantio,
+} from "@/domain/types";
 import { listarAlertas } from "./alertas";
 import { criarColheita, listarColheitas, resumoColheitas } from "./colheitas";
 import { alertaDaApi } from "./mappers/alerta";
@@ -24,14 +33,21 @@ import {
   PERIODO_COMPLETO,
   realizarIrrigacao,
 } from "./irrigacoes";
-import { listarLotes } from "./lotes";
+import { criarLote, listarLotes, listarMovimentacoes, registrarDoacao } from "./lotes";
 import { atualizarPlantio, criarPlantio, excluirPlantio, obterPlantio } from "./plantios";
 import {
   type EventoAgenda,
   eventoDaApi,
   historicoDaApi,
 } from "./mappers/agenda";
-import { loteDaApi } from "./mappers/lote";
+import {
+  formularioParaDoacao,
+  formularioParaEntradaLote,
+  type FormularioDoacao,
+  type FormularioLote,
+  loteDaApi,
+  movimentacaoDaApi,
+} from "./mappers/lote";
 import {
   type FormularioPlantio,
   formularioParaEntradaPlantio,
@@ -54,6 +70,7 @@ const CHAVE_HORTAS = ["hortas"] as const;
 const CHAVE_ESPECIES = ["especies"] as const;
 const CHAVE_AGENDA = ["agenda"] as const;
 const CHAVE_LOTES = ["lotes"] as const;
+const CHAVE_MOVIMENTACOES = ["movimentacoes-lotes"] as const;
 const CHAVE_COLHEITAS = ["colheitas"] as const;
 const CHAVE_ALERTAS = ["alertas"] as const;
 const CHAVE_RESUMO_COLHEITAS = ["resumo-colheitas"] as const;
@@ -210,12 +227,61 @@ export function useLotes() {
   });
 }
 
+/**
+ * Movimentações de todos os lotes. A API lista por lote: uma consulta por lote,
+ * ordenadas da mais recente para a mais antiga.
+ */
+export function useMovimentacoes() {
+  const { data: lotes = [] } = useLotes();
+  const consultas = useQueries({
+    queries: lotes.map((lote) => ({
+      queryKey: [...CHAVE_MOVIMENTACOES, lote.id],
+      queryFn: async (): Promise<MovimentacaoMuda[]> =>
+        (await listarMovimentacoes(Number(lote.id))).map((m) => movimentacaoDaApi(m, lote)),
+    })),
+  });
+  return {
+    data: consultas
+      .flatMap((c) => c.data ?? [])
+      .sort((a, b) => b.dataMovimentacao.localeCompare(a.dataMovimentacao)),
+    isLoading: consultas.some((c) => c.isLoading),
+  };
+}
+
+export function useCriarLote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (form: FormularioLote): Promise<LoteMudas> =>
+      loteDaApi(await criarLote(formularioParaEntradaLote(form))),
+    onSuccess: () => invalidarLotes(qc),
+  });
+}
+
+/** Doação de mudas. Estoque excedido vem como erro com `detalhes.saldo`. */
+export function useRegistrarDoacao() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ loteId, form }: { loteId: string; form: FormularioDoacao }) =>
+      registrarDoacao(Number(loteId), formularioParaDoacao(form)),
+    // Em erro também atualiza: o saldo mostrado pode estar desatualizado.
+    onSettled: () => invalidarLotes(qc),
+  });
+}
+
+function invalidarLotes(qc: ReturnType<typeof useQueryClient>) {
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: CHAVE_LOTES }),
+    qc.invalidateQueries({ queryKey: CHAVE_MOVIMENTACOES }),
+  ]);
+}
+
 /** Invalida tudo que um plantio, uma irrigação ou uma colheita altera. */
 function invalidarOperacao(qc: ReturnType<typeof useQueryClient>) {
   return Promise.all([
     qc.invalidateQueries({ queryKey: CHAVE_AGENDA }),
     qc.invalidateQueries({ queryKey: CHAVE_HORTAS }),
     qc.invalidateQueries({ queryKey: CHAVE_LOTES }),
+    qc.invalidateQueries({ queryKey: CHAVE_MOVIMENTACOES }),
     qc.invalidateQueries({ queryKey: CHAVE_ALERTAS }),
     qc.invalidateQueries({ queryKey: CHAVE_COLHEITAS }),
     qc.invalidateQueries({ queryKey: CHAVE_RESUMO_COLHEITAS }),
