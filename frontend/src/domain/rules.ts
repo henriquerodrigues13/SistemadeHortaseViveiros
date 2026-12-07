@@ -526,12 +526,35 @@ export function canAccessFeature(user: Usuario | null, feature: FeatureKey): {
       }
       return { allowed: true };
 
+    // Espelha o backend: só o administrador cria e altera hortas (POST /hortas).
     case "hortas_gerenciar":
+      if (user.perfil !== "admin") {
+        return {
+          allowed: false,
+          motivo:
+            user.perfil === "hoot"
+              ? "O Administrador Hoot consulta as hortas, mas o cadastro e a alteração de dados estruturais são feitos pelo Administrador da horta."
+              : "Apenas Administradores podem cadastrar ou alterar dados estruturais de hortas e viveiros.",
+        };
+      }
+      return { allowed: true };
+
+    // Espelha o backend: só o administrador cria responsáveis (POST /responsaveis).
+    case "responsaveis_criar":
+      if (user.perfil !== "admin") {
+        return {
+          allowed: false,
+          motivo: "Apenas Administradores cadastram responsáveis de horta.",
+        };
+      }
+      return { allowed: true };
+
+    case "auditoria":
       if (user.perfil === "responsavel") {
         return {
           allowed: false,
           motivo:
-            "Apenas Administradores e Administrador Hoot podem cadastrar ou alterar dados estruturais de hortas e viveiros.",
+            "A auditoria é restrita a Administradores e ao Administrador Hoot (RNF12 LGPD).",
         };
       }
       return { allowed: true };

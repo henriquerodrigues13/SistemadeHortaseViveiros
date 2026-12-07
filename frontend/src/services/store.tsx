@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { hashPassword, verifyPassword } from "@/domain/crypto";
+import { hashPassword } from "@/domain/crypto";
 import {
   advanceEmailRetryAttempt,
   assertPlantingCapacity,
@@ -25,6 +25,7 @@ import {
   validatePositiveNumber,
 } from "@/domain/rules";
 import { createInitialSeed } from "@/domain/seed";
+import { useSession } from "@/services/session";
 import {
   type AlertaOperacional,
   type Colheita,
@@ -48,7 +49,6 @@ import {
 } from "@/domain/types";
 
 const DB_KEY = "semeia_db_v2";
-const SESSION_KEY = "semeia_session_user_id_v2";
 
 function uid(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -68,15 +68,7 @@ interface SemeiaContextValue {
   visibleLogsEmail: LogEmailResumo[];
   urgentAlerts: AlertaOperacional[];
 
-  login: (email: string, senha: string) => Promise<Usuario>;
-  quickDemoLogin: (email: string) => Promise<Usuario>;
   logout: () => void;
-  registerAdmin: (input: {
-    nome: string;
-    email: string;
-    telefone: string;
-    senha: string;
-  }) => Promise<Usuario>;
   registerResponsavel: (input: {
     nome: string;
     email: string;
@@ -168,13 +160,7 @@ const SemeiaContext = createContext<SemeiaContextValue | null>(null);
 
 export function SemeiaProvider({ children }: { children: React.ReactNode }) {
   const [db, setDb] = useState<SemeiaDatabase | null>(null);
-  const [sessionUserId, setSessionUserId] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem(SESSION_KEY);
-    } catch {
-      return null;
-    }
-  });
+  const session = useSession();
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -225,10 +211,7 @@ export function SemeiaProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const currentUser = useMemo(() => {
-    if (!db || !sessionUserId) return null;
-    return db.usuarios.find((u) => u.id === sessionUserId && u.ativo) ?? null;
-  }, [db, sessionUserId]);
+  const currentUser = session.user;
 
   const appendAudit = useCallback(
     (
@@ -303,106 +286,6 @@ export function SemeiaProvider({ children }: { children: React.ReactNode }) {
     });
   }, [db, currentUser, visibleHortas, visiblePlantios, visibleIrrigacoes]);
 
-  const login = useCallback(
-    async (email: string, senha: string): Promise<Usuario> => {
-      if (!db) throw new DomainError("Base ainda em carregamento.");
-      const norm = email.trim().toLowerCase();
-      const user = db.usuarios.find((u) => u.email.trim().toLowerCase() === norm && u.ativo);
-      if (!user) {
-        throw new DomainError("E-mail ou senha inválidos.", {
-          codigo: "NAO_AUTENTICADO",
-          campo: "email",
-        });
-      }
-      const ok = await verifyPassword(senha, user.senhaHash);
-      if (!ok) {
-        throw new DomainError("E-mail ou senha inválidos.", {
-          codigo: "NAO_AUTENTICADO",
-          campo: "senha",
-        });
-      }
-      setSessionUserId(user.id);
-      try {
-        localStorage.setItem(SESSION_KEY, user.id);
-      } catch {
-        // Ignora
-      }
-      return user;
-    },
-    [db],
-  );
-
-  const quickDemoLogin = useCallback(
-    async (email: string): Promise<Usuario> => {
-      if (!db) throw new DomainError("Base ainda em carregamento.");
-      const norm = email.trim().toLowerCase();
-      const user = db.usuarios.find((u) => u.email.trim().toLowerCase() === norm && u.ativo);
-      if (!user) throw new DomainError("Conta de demonstração não encontrada.");
-      setSessionUserId(user.id);
-      try {
-        localStorage.setItem(SESSION_KEY, user.id);
-      } catch {
-        // Ignora
-      }
-      return user;
-    },
-    [db],
-  );
-
-  const logout = useCallback(() => {
-    setSessionUserId(null);
-    try {
-      localStorage.removeItem(SESSION_KEY);
-    } catch {
-      // Ignora
-    }
-  }, []);
-
-  const registerAdmin = useCallback(
-    async (input: { nome: string; email: string; telefone: string; senha: string }): Promise<Usuario> => {
-      if (!db) throw new DomainError("Base ainda em carregamento.");
-      if (!input.nome.trim()) {
-        throw new DomainError("Informe o nome completo.", { codigo: "VALIDACAO", campo: "nome" });
-      }
-      assertUniqueEmail(input.email, db.usuarios);
-      if (input.senha.length < 6) {
-        throw new DomainError("A senha deve ter no mínimo 6 caracteres.", {
-          codigo: "VALIDACAO",
-          campo: "senha",
-        });
-      }
-      const senhaHash = await hashPassword(input.senha);
-      const novo: Usuario = {
-        id: uid("usr-adm"),
-        nome: input.nome.trim(),
-        email: input.email.trim().toLowerCase(),
-        telefone: input.telefone.trim(),
-        perfil: "admin",
-        senhaHash,
-        ativo: true,
-        criadoEm: new Date().toISOString(),
-      };
-      persistDb((prev) => ({
-        ...prev,
-        usuarios: [...prev.usuarios, novo],
-        auditoria: appendAudit(prev, novo, {
-          entidade: "usuario",
-          entidadeId: novo.id,
-          acao: "criacao",
-          resumo: `Novo Administrador cadastrado: ${novo.nome}.`,
-        }),
-      }));
-      setSessionUserId(novo.id);
-      try {
-        localStorage.setItem(SESSION_KEY, novo.id);
-      } catch {
-        // Ignora
-      }
-      return novo;
-    },
-    [db, persistDb, appendAudit],
-  );
-
   const registerResponsavel = useCallback(
     async (input: {
       nome: string;
@@ -412,7 +295,7 @@ export function SemeiaProvider({ children }: { children: React.ReactNode }) {
       hortaId: string;
     }): Promise<Usuario> => {
       if (!db || !currentUser) throw new DomainError("Usuário não autenticado.", { codigo: "NAO_AUTENTICADO" });
-      const perm = canAccessFeature(currentUser, "usuarios_gerenciar");
+      const perm = canAccessFeature(currentUser, "responsaveis_criar");
       if (!perm.allowed) throw new DomainError(perm.motivo ?? "Acesso negado.", { codigo: "ACESSO_NEGADO" });
       if (!input.nome.trim()) {
         throw new DomainError("Informe o nome do responsável.", { codigo: "VALIDACAO", campo: "nome" });
@@ -1221,7 +1104,7 @@ export function SemeiaProvider({ children }: { children: React.ReactNode }) {
 
   const value: SemeiaContextValue = {
     db,
-    loading,
+    loading: loading || session.loading,
     currentUser,
     visibleHortas,
     visiblePlantios,
@@ -1232,10 +1115,7 @@ export function SemeiaProvider({ children }: { children: React.ReactNode }) {
     visibleAuditoria,
     visibleLogsEmail,
     urgentAlerts,
-    login,
-    quickDemoLogin,
-    logout,
-    registerAdmin,
+    logout: session.logout,
     registerResponsavel,
     createEspecie,
     updateEspecie,

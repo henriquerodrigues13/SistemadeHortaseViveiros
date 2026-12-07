@@ -20,6 +20,7 @@ import { PlantiosPage } from "@/pages/PlantiosPage";
 import { UsuariosPage } from "@/pages/UsuariosPage";
 import { ViveiroPage } from "@/pages/ViveiroPage";
 import { SemeiaProvider } from "@/services/store";
+import { SessionProvider } from "@/services/session";
 import { consumirAvisoSessao } from "@/services/api/sessao";
 
 /** Mostra o aviso de sessão expirada uma única vez após o redirecionamento ao login. */
@@ -35,45 +36,54 @@ function AvisoSessao() {
 export function App() {
   return (
     <MotionConfig reducedMotion="user">
-      <SemeiaProvider>
-        <TooltipProvider>
-          <BrowserRouter>
-            <Routes>
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/cadastro" element={<CadastroAdminPage />} />
-              <Route
-                element={
-                  <ProtectedRoute>
-                    <AppShell />
-                  </ProtectedRoute>
-                }
-              >
-                <Route index element={<DashboardPage />} />
-                <Route path="/cronograma" element={<CronogramaPage />} />
-                <Route path="/plantios" element={<PlantiosPage />} />
-                <Route path="/colheitas" element={<ColheitasPage />} />
-                <Route path="/alertas" element={<AlertasPage />} />
-                <Route path="/viveiro" element={<ViveiroPage />} />
-                <Route path="/especies" element={<EspeciesPage />} />
-                <Route path="/educacao" element={<EducacaoPage />} />
-                <Route path="/hortas" element={<HortasPage />} />
+      <SessionProvider>
+        <SemeiaProvider>
+          <TooltipProvider>
+            <BrowserRouter>
+              <Routes>
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/cadastro" element={<CadastroAdminPage />} />
                 <Route
-                  path="/usuarios"
                   element={
-                    <ProtectedRoute feature="usuarios_gerenciar">
-                      <UsuariosPage />
+                    <ProtectedRoute>
+                      <AppShell />
                     </ProtectedRoute>
                   }
-                />
-                <Route path="/auditoria" element={<AuditoriaPage />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Route>
-            </Routes>
-          </BrowserRouter>
-          <Toaster richColors position="bottom-right" />
-          <AvisoSessao />
-        </TooltipProvider>
-      </SemeiaProvider>
+                >
+                  <Route index element={<DashboardPage />} />
+                  <Route path="/cronograma" element={<CronogramaPage />} />
+                  <Route path="/plantios" element={<PlantiosPage />} />
+                  <Route path="/colheitas" element={<ColheitasPage />} />
+                  <Route path="/alertas" element={<AlertasPage />} />
+                  <Route path="/viveiro" element={<ViveiroPage />} />
+                  <Route path="/especies" element={<EspeciesPage />} />
+                  <Route path="/educacao" element={<EducacaoPage />} />
+                  <Route path="/hortas" element={<HortasPage />} />
+                  <Route
+                    path="/usuarios"
+                    element={
+                      <ProtectedRoute feature="usuarios_gerenciar">
+                        <UsuariosPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/auditoria"
+                    element={
+                      <ProtectedRoute feature="auditoria">
+                        <AuditoriaPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Route>
+              </Routes>
+            </BrowserRouter>
+            <Toaster richColors position="bottom-right" />
+            <AvisoSessao />
+          </TooltipProvider>
+        </SemeiaProvider>
+      </SessionProvider>
     </MotionConfig>
   );
 }

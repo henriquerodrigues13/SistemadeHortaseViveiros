@@ -7,12 +7,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { DEMO_CREDENTIALS, PROJECT_TEAM } from "@/domain/seed";
+import { PROJECT_TEAM } from "@/domain/seed";
 import { DomainError } from "@/domain/types";
+import { type ContaDemo, CONTAS_DEMO } from "@/services/api/demo";
 import { useSemeia } from "@/services/store";
+import { useSession } from "@/services/session";
 
 export function LoginPage() {
-  const { currentUser, loading, login, quickDemoLogin } = useSemeia();
+  const { currentUser, loading } = useSemeia();
+  const { login } = useSession();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
@@ -39,18 +42,11 @@ export function LoginPage() {
     }
   };
 
-  const handleDemoClick = async (demoEmail: string) => {
+  // Acesso rápido: preenche e-mail e senha da conta de demonstração (A1.5).
+  const preencherConta = (conta: ContaDemo) => {
     setErro(null);
-    setSubmitting(true);
-    try {
-      const user = await quickDemoLogin(demoEmail);
-      toast.success(`Sessão iniciada como ${user.nome}`);
-      navigate("/");
-    } catch (err) {
-      setErro(err instanceof DomainError ? err.mensagem : "Erro ao entrar na conta de demonstração.");
-    } finally {
-      setSubmitting(false);
-    }
+    setEmail(conta.email);
+    setSenha(conta.senha);
   };
 
   return (
@@ -189,13 +185,13 @@ export function LoginPage() {
             </div>
 
             <div className="grid gap-2 min-w-0">
-              {DEMO_CREDENTIALS.map((cred) => (
+              {CONTAS_DEMO.map((cred) => (
                 <button
-                  key={cred.email}
+                  key={cred.rotulo}
                   type="button"
                   data-demo-login={cred.email}
-                  disabled={submitting || loading}
-                  onClick={() => handleDemoClick(cred.email)}
+                  disabled={submitting || loading || !cred.configurada}
+                  onClick={() => preencherConta(cred)}
                   className="w-full min-w-0 text-left rounded-lg border bg-card hover:bg-surface-subtle/70 active:scale-[0.99] px-3.5 py-2.5 transition-colors flex items-center justify-between gap-3 group disabled:opacity-60"
                 >
                   <div className="flex flex-col gap-0.5 min-w-0 flex-1">

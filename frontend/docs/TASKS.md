@@ -33,11 +33,11 @@ Instruções para o agente que vai executar. Leia primeiro `PLANO_ADAPTACAO_FRON
   - Pronto quando (fase): chamada de teste funciona, 401 redireciona, tipos gerados.
 
 ### Fase 1 · Login, sessão e cadastro
-- [ ] **A1.1** Criar `services/session.tsx`: guarda `access_token` e data de expiração (60 min); ao abrir o app, se vencido, vai ao login.
-- [ ] **A1.2** `services/api/auth.ts` e mapeador de usuário: `POST /auth/login`, `GET /auth/eu`, `POST /auth/cadastro`. Perfis: `root`→`hoot`, `adm`→`admin`, `rep`→`responsavel`.
-- [ ] **A1.3** Ligar `LoginPage` e `CadastroAdminPage` ao novo serviço, exibindo erros por campo (409 e-mail repetido, 422).
-- [ ] **A1.4** `ProtectedRoute` e `canAccessFeature` leem o perfil da sessão. Responsável não acessa Usuários nem Auditoria; Root não cria hortas nem responsáveis.
-- [ ] **A1.5** Login rápido de demonstração: manter o botão, preenchendo e-mail e senha das contas de demonstração do seed (tarefa B3).
+- [x] **A1.1** Criar `services/session.tsx`: guarda `access_token` e data de expiração (60 min); ao abrir o app, se vencido, vai ao login.
+- [x] **A1.2** `services/api/auth.ts` e mapeador de usuário: `POST /auth/login`, `GET /auth/eu`, `POST /auth/cadastro`. Perfis: `root`→`hoot`, `adm`→`admin`, `rep`→`responsavel`.
+- [x] **A1.3** Ligar `LoginPage` e `CadastroAdminPage` ao novo serviço, exibindo erros por campo (409 e-mail repetido, 422).
+- [x] **A1.4** `ProtectedRoute` e `canAccessFeature` leem o perfil da sessão. Responsável não acessa Usuários nem Auditoria; Root não cria hortas nem responsáveis.
+- [x] **A1.5** Login rápido de demonstração: manter o botão, preenchendo e-mail e senha das contas de demonstração do seed (tarefa B3).
   - Pronto quando: login, logout, expiração de token e cadastro de administrador funcionam contra a API; menu muda por perfil.
 
 ### Fase 2 · Hortas e espécies

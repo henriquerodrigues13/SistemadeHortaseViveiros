@@ -41,6 +41,7 @@ export type FeatureKey =
   | "hortas"
   | "hortas_gerenciar"
   | "usuarios_gerenciar"
+  | "responsaveis_criar"
   | "auditoria"
   | "suporte_hoot";
 

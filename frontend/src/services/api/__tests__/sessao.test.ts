@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   consumirAvisoSessao,
   encerrarSessaoExpirada,
+  expiracaoDoJwt,
+  lerExpiracao,
   lerToken,
-  salvarToken,
+  salvarSessao,
 } from "../sessao";
 
 function armazenamentoFalso(): Storage {
@@ -20,6 +22,13 @@ function armazenamentoFalso(): Storage {
   } as Storage;
 }
 
+/** JWT de teste (assinatura fictícia): só o payload importa para a leitura de `exp`. */
+function jwtComExp(exp: number): string {
+  const b64 = (obj: unknown) =>
+    btoa(JSON.stringify(obj)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+  return `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: "1", exp })}.assinatura`;
+}
+
 describe("sessão", () => {
   beforeEach(() => {
     vi.stubGlobal("localStorage", armazenamentoFalso());
@@ -30,18 +39,30 @@ describe("sessão", () => {
     vi.unstubAllGlobals();
   });
 
-  it("salva e lê o token", () => {
+  it("salva token e expiração e lê os dois", () => {
     expect(lerToken()).toBeNull();
-    salvarToken("abc");
+    salvarSessao("abc", 1_000);
     expect(lerToken()).toBe("abc");
+    expect(lerExpiracao()).toBe(1_000);
   });
 
-  it("sessão expirada limpa o token e marca o aviso", () => {
-    salvarToken("abc");
+  it("lê o claim exp de um JWT em milissegundos", () => {
+    const token = jwtComExp(1_800_000_000);
+    expect(expiracaoDoJwt(token)).toBe(1_800_000_000_000);
+  });
+
+  it("JWT malformado ou sem exp devolve null", () => {
+    expect(expiracaoDoJwt("nao-e-jwt")).toBeNull();
+    expect(expiracaoDoJwt(`a.${btoa("{}")}.c`)).toBeNull();
+  });
+
+  it("sessão expirada limpa token e expiração e marca o aviso", () => {
+    salvarSessao("abc", 1_000);
 
     encerrarSessaoExpirada(false);
 
     expect(lerToken()).toBeNull();
+    expect(lerExpiracao()).toBeNull();
     expect(consumirAvisoSessao()).toBe(true);
   });
 

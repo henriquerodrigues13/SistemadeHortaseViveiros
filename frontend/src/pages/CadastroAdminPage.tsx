@@ -10,9 +10,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DomainError } from "@/domain/types";
 import { useSemeia } from "@/services/store";
+import { useSession } from "@/services/session";
 
 export function CadastroAdminPage() {
-  const { currentUser, registerAdmin } = useSemeia();
+  const { currentUser } = useSemeia();
+  const { cadastrarAdministrador } = useSession();
   const navigate = useNavigate();
   const reducedMotion = usePrefersReducedMotion();
 
@@ -34,7 +36,7 @@ export function CadastroAdminPage() {
     setCampoErro(null);
     setSubmitting(true);
     try {
-      const novo = await registerAdmin({ nome, email, telefone, senha });
+      const novo = await cadastrarAdministrador({ nome, email, telefone, senha });
       toast.success(`Conta de Administrador criada para ${novo.nome}!`);
       navigate("/");
     } catch (err) {

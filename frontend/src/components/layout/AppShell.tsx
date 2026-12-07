@@ -80,7 +80,9 @@ export function AppShell() {
     ...(!isResponsavel
       ? [{ to: "/usuarios", label: "Usuários & LGPD", icon: Users }]
       : []),
-    { to: "/auditoria", label: currentUser.perfil === "hoot" ? "Auditoria & Suporte" : "Auditoria", icon: ClipboardCheck },
+    ...(!isResponsavel
+      ? [{ to: "/auditoria", label: currentUser.perfil === "hoot" ? "Auditoria & Suporte" : "Auditoria", icon: ClipboardCheck }]
+      : []),
   ];
 
   const allItems = [...operacaoItems, ...catalogosItems, ...governancaItems];
