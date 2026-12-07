@@ -43,7 +43,7 @@ import {
   type NecessidadeLuz,
   type TipoEspecie,
 } from "@/domain/types";
-import { useSemeia } from "@/services/store";
+import { useSession } from "@/services/session";
 import {
   useAlternarEspecie,
   useEspecies,
@@ -53,7 +53,7 @@ import {
 } from "@/services/api/hooks";
 
 export function EspeciesPage() {
-  const { currentUser } = useSemeia();
+  const { user: currentUser } = useSession();
 
   const [busca, setBusca] = useState("");
   const [tipoFiltro, setTipoFiltro] = useState<"todos" | TipoEspecie>("todos");
@@ -76,6 +76,7 @@ export function EspeciesPage() {
   const [necessidadeAgua, setNecessidadeAgua] = useState<NecessidadeAgua>("media");
   const [necessidadeLuz, setNecessidadeLuz] = useState<NecessidadeLuz>("sol_pleno");
   const [formErro, setFormErro] = useState<string | null>(null);
+  const [campoErro, setCampoErro] = useState<string | null>(null);
   const salvarEspecieMutation = useSalvarEspecie(editing);
   const alternarEspecie = useAlternarEspecie();
   const inativarEspecieMutation = useInativarEspecie();
@@ -107,6 +108,7 @@ export function EspeciesPage() {
     setNecessidadeAgua("media");
     setNecessidadeLuz("sol_pleno");
     setFormErro(null);
+    setCampoErro(null);
     setFormOpen(true);
   };
 
@@ -119,12 +121,14 @@ export function EspeciesPage() {
     setNecessidadeAgua(esp.necessidadeAgua);
     setNecessidadeLuz(esp.necessidadeLuz);
     setFormErro(null);
+    setCampoErro(null);
     setFormOpen(true);
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormErro(null);
+    setCampoErro(null);
     try {
       await salvarEspecieMutation.mutateAsync({
         nomePopular,
@@ -142,6 +146,7 @@ export function EspeciesPage() {
       setFormOpen(false);
     } catch (err) {
       setFormErro(err instanceof DomainError ? err.mensagem : "Erro ao salvar espécie.");
+      setCampoErro(err instanceof DomainError ? err.campo : null);
     }
   };
 
@@ -416,6 +421,7 @@ export function EspeciesPage() {
                 <Label htmlFor="esp-nome">Nome popular</Label>
                 <Input
                   id="esp-nome"
+                  aria-invalid={campoErro === "nome_popular"}
                   required
                   value={nomePopular}
                   onChange={(e) => setNomePopular(e.target.value)}
@@ -427,6 +433,7 @@ export function EspeciesPage() {
                 <Label htmlFor="esp-cie">Nome científico</Label>
                 <Input
                   id="esp-cie"
+                  aria-invalid={campoErro === "nome_cientifico"}
                   required
                   value={nomeCientifico}
                   onChange={(e) => setNomeCientifico(e.target.value)}
@@ -439,7 +446,7 @@ export function EspeciesPage() {
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="esp-tipo">Tipo</Label>
                 <Select value={tipo} onValueChange={(v) => setTipo(v as TipoEspecie)}>
-                  <SelectTrigger id="esp-tipo">
+                  <SelectTrigger id="esp-tipo" aria-invalid={campoErro === "tipo"}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -459,6 +466,7 @@ export function EspeciesPage() {
                 <Label htmlFor="esp-ciclo">Ciclo em dias</Label>
                 <Input
                   id="esp-ciclo"
+                  aria-invalid={campoErro === "ciclo_dias"}
                   type="number"
                   min={1}
                   required
@@ -475,7 +483,7 @@ export function EspeciesPage() {
                   value={necessidadeAgua}
                   onValueChange={(v) => setNecessidadeAgua(v as NecessidadeAgua)}
                 >
-                  <SelectTrigger id="esp-agua">
+                  <SelectTrigger id="esp-agua" aria-invalid={campoErro === "necessidade_agua"}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -494,7 +502,7 @@ export function EspeciesPage() {
                   value={necessidadeLuz}
                   onValueChange={(v) => setNecessidadeLuz(v as NecessidadeLuz)}
                 >
-                  <SelectTrigger id="esp-luz">
+                  <SelectTrigger id="esp-luz" aria-invalid={campoErro === "necessidade_luz"}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

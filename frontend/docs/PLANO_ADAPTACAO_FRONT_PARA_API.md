@@ -130,6 +130,9 @@ Esta é a **lista fechada** de alterações de interface aceitas, porque a API n
 | Filtro por operação e paginação da auditoria | a API filtra por operação e pagina com `limite` e `deslocamento` | acrescentar o filtro de operação e os botões Anterior / Próxima |
 | Botão "Restaurar dados de demonstração" (auditoria) | restaurava só o banco local | ocultar o botão |
 | Perfil de quem fez a ação e prefixo do hash da senha (responsáveis) | a API não devolve esses dados | ocultar o perfil na auditoria; mostrar "hash protegido" sem prefixo |
+| Painel de parâmetros operacionais (Administrador Hoot, na auditoria) | eram valores locais, sem rota na API | ocultar o painel |
+| Botões "Enviar agora" e "Simular falha SMTP" (Alertas) | o envio de e-mail não está implementado (parte da seção de logs) | ocultar os botões |
+| Número de regas na prévia do formulário de plantio | a regra antiga do front não bate com o backend, que gera o cronograma | mostrar só a colheita prevista (plantio + ciclo) |
 
 Tudo o que não está nesta tabela (cores, espaçamentos, textos de interface, ordem dos itens, animações) **não deve ser tocado**.
 

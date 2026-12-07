@@ -3,6 +3,8 @@ import type { RegistroAuditoriaRespostaApi } from "@/services/api/auditoria";
 /** Registro de auditoria no formato da tela. */
 export interface RegistroAuditoriaTela {
   id: string;
+  /** Id do registro afetado (ex.: id do plantio), como texto. */
+  entidadeId: string;
   /** Data e hora em UTC, com o fuso explícito (ISO 8601). */
   dataHoraUtc: string;
   usuarioNome: string;
@@ -41,6 +43,7 @@ export function auditoriaDaApi(dados: RegistroAuditoriaRespostaApi): RegistroAud
   const detalhes = dados.detalhes?.trim();
   return {
     id: String(dados.id),
+    entidadeId: String(dados.id_registro),
     dataHoraUtc: comFusoUtc(dados.data_hora),
     usuarioNome: dados.usuario_nome,
     entidade,

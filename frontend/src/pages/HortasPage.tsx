@@ -38,7 +38,8 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { TIPO_UNIDADE_LABEL } from "@/domain/labels";
 import { DomainError, type Horta, type TipoUnidade } from "@/domain/types";
-import { useSemeia } from "@/services/store";
+import { useResponsaveis } from "@/services/api/hooks";
+import { useSession } from "@/services/session";
 import {
   useExcluirHorta,
   useHortas,
@@ -48,7 +49,8 @@ import {
 import { type FormularioHorta, percentualOcupacao } from "@/services/api/mappers/horta";
 
 export function HortasPage() {
-  const { db, currentUser } = useSemeia();
+  const { user: currentUser } = useSession();
+  const { data: responsaveis = [] } = useResponsaveis();
   const { data: hortas = [], isError, error } = useHortas();
   const inativarHortaMutation = useInativarHorta();
   const excluirHortaMutation = useExcluirHorta();
@@ -65,6 +67,7 @@ export function HortasPage() {
   const [capacidadePlantas, setCapacidadePlantas] = useState("300");
   const [notificacaoEmailAtiva, setNotificacaoEmailAtiva] = useState(true);
   const [formErro, setFormErro] = useState<string | null>(null);
+  const [campoErro, setCampoErro] = useState<string | null>(null);
   const salvarHortaMutation = useSalvarHorta(editing);
 
   const [deleteTarget, setDeleteTarget] = useState<Horta | null>(null);
@@ -72,15 +75,15 @@ export function HortasPage() {
 
   const responsaveisPorHorta = useMemo(() => {
     const mapa = new Map<string, string[]>();
-    for (const u of db?.usuarios ?? []) {
-      if (u.perfil === "responsavel" && u.hortaId && u.ativo) {
+    for (const u of responsaveis) {
+      if (u.hortaId && u.ativo) {
         const arr = mapa.get(u.hortaId) ?? [];
         arr.push(u.nome);
         mapa.set(u.hortaId, arr);
       }
     }
     return mapa;
-  }, [db?.usuarios]);
+  }, [responsaveis]);
 
   const abrirCriar = () => {
     setEditing(null);
@@ -91,6 +94,7 @@ export function HortasPage() {
     setCapacidadePlantas("300");
     setNotificacaoEmailAtiva(true);
     setFormErro(null);
+    setCampoErro(null);
     setFormOpen(true);
   };
 
@@ -103,12 +107,14 @@ export function HortasPage() {
     setCapacidadePlantas(String(h.capacidadePlantas));
     setNotificacaoEmailAtiva(h.notificacaoEmailAtiva);
     setFormErro(null);
+    setCampoErro(null);
     setFormOpen(true);
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormErro(null);
+    setCampoErro(null);
     const form: FormularioHorta = {
       nome,
       tipoUnidade,
@@ -123,6 +129,7 @@ export function HortasPage() {
       setFormOpen(false);
     } catch (err) {
       setFormErro(err instanceof DomainError ? err.mensagem : "Erro ao salvar unidade.");
+      setCampoErro(err instanceof DomainError ? err.campo : null);
     }
   };
 
@@ -308,6 +315,7 @@ export function HortasPage() {
                 <Label htmlFor="hor-nome">Nome da unidade</Label>
                 <Input
                   id="hor-nome"
+                  aria-invalid={campoErro === "nome"}
                   required
                   value={nome}
                   onChange={(e) => setNome(e.target.value)}
@@ -318,7 +326,7 @@ export function HortasPage() {
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="hor-tipo">Classificação</Label>
                 <Select value={tipoUnidade} onValueChange={(v) => setTipoUnidade(v as TipoUnidade)}>
-                  <SelectTrigger id="hor-tipo">
+                  <SelectTrigger id="hor-tipo" aria-invalid={campoErro === "tipo"}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -335,6 +343,7 @@ export function HortasPage() {
               <Label htmlFor="hor-loc">Localização</Label>
               <Input
                 id="hor-loc"
+                aria-invalid={campoErro === "localizacao"}
                 required
                 value={localizacao}
                 onChange={(e) => setLocalizacao(e.target.value)}
@@ -347,6 +356,7 @@ export function HortasPage() {
                 <Label htmlFor="hor-area">Área (m²)</Label>
                 <Input
                   id="hor-area"
+                  aria-invalid={campoErro === "area"}
                   type="number"
                   min={1}
                   required
@@ -359,6 +369,7 @@ export function HortasPage() {
                 <Label htmlFor="hor-cap">Capacidade (plantas)</Label>
                 <Input
                   id="hor-cap"
+                  aria-invalid={campoErro === "capacidade_plantas"}
                   type="number"
                   min={1}
                   required

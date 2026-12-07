@@ -40,14 +40,10 @@ import {
   TIPO_UNIDADE_LABEL,
   UNIDADE_COLHEITA_LABEL,
 } from "@/domain/labels";
-import {
-  diffDaysIso,
-  formatDateBr,
-  getIrrigationComputedStatus,
-  toIsoDate,
-} from "@/domain/rules";
+import { diffDaysIso, formatDateBr, toIsoDate } from "@/domain/format";
+import { getIrrigationComputedStatus } from "@/domain/status";
 import type { UnidadeColheita } from "@/domain/types";
-import { useSemeia } from "@/services/store";
+import { useSession } from "@/services/session";
 import { cn } from "@/lib/utils";
 import { DomainError } from "@/domain/types";
 import {
@@ -62,8 +58,11 @@ import {
 } from "@/services/api/hooks";
 import { percentualOcupacao } from "@/services/api/mappers/horta";
 
+/** Antecedência dos alertas de rega, em dias (a API calcula a urgência; aqui só separa as próximas regas). */
+const ANTECEDENCIA_ALERTA_DIAS = 1;
+
 export function DashboardPage() {
-  const { db, currentUser, visibleLogsEmail } = useSemeia();
+  const { user: currentUser } = useSession();
   const { data: visibleHortas = [] } = useHortas();
   const { data: agenda } = useAgenda();
   const visiblePlantios = agenda?.plantios ?? [];
@@ -141,9 +140,8 @@ export function DashboardPage() {
 
   // Próximas irrigações programadas além da janela urgente de 1 dia (sem duplicar os alertas prioritários)
   const proximasRegas = useMemo(() => {
-    const antecedencia = db?.configuracao.alertaAntecedenciaDias ?? 1;
     return irrigacoesEscopo
-      .filter((i) => i.status === "pendente" && diffDaysIso(i.dataPrevista, todayIso) > antecedencia)
+      .filter((i) => i.status === "pendente" && diffDaysIso(i.dataPrevista, todayIso) > ANTECEDENCIA_ALERTA_DIAS)
       .map((i) => {
         const plantio = plantiosEscopo.find((p) => p.id === i.plantioId);
         return {
@@ -157,7 +155,7 @@ export function DashboardPage() {
       .filter((item) => item.plantio && item.plantio.situacao !== "colhido")
       .sort((a, b) => a.irrigacao.dataPrevista.localeCompare(b.irrigacao.dataPrevista))
       .slice(0, 6);
-  }, [db?.configuracao.alertaAntecedenciaDias, irrigacoesEscopo, plantiosEscopo, especieMap, hortaMap, todayIso]);
+  }, [irrigacoesEscopo, plantiosEscopo, especieMap, hortaMap, todayIso]);
 
   const regasAtrasadas = irrigacoesEscopo.filter(
     (i) => getIrrigationComputedStatus(i, todayIso) === "atrasada",
@@ -217,7 +215,7 @@ export function DashboardPage() {
     }
   };
 
-  if (!currentUser || !db) return null;
+  if (!currentUser) return null;
 
   const isGestor = currentUser.perfil !== "responsavel";
 
@@ -670,7 +668,6 @@ export function DashboardPage() {
                   livre: h.capacidadeLivre ?? 0,
                   percentual: percentualOcupacao(h),
                 };
-                const ultimoEmail = visibleLogsEmail.find((l) => l.hortaId === h.id);
                 return (
                   <div key={h.id} className="px-4 sm:px-5 py-3.5 flex flex-col gap-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -692,23 +689,6 @@ export function DashboardPage() {
                         </strong>
                       </span>
                     </div>
-                    {ultimoEmail ? (
-                      <div className="text-[11px] text-muted-foreground">
-                        Último resumo:{" "}
-                        <span
-                          className={cn(
-                            "font-semibold",
-                            ultimoEmail.status === "enviado"
-                              ? "text-[var(--success)]"
-                              : "text-destructive",
-                          )}
-                        >
-                          {ultimoEmail.status === "enviado"
-                            ? "Entregue"
-                            : `Retentativa ${ultimoEmail.tentativas}/${ultimoEmail.maxTentativas} (15 min)`}
-                        </span>
-                      </div>
-                    ) : null}
                   </div>
                 );
               })}

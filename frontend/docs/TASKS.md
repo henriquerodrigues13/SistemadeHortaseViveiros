@@ -72,10 +72,10 @@ Instruções para o agente que vai executar. Leia primeiro `PLANO_ADAPTACAO_FRON
   - Pronto quando: administrador gerencia responsáveis, inativado não entra, auditoria pagina e mostra horário local.
 
 ### Fase 7 · Privacidade, erros e limpeza
-- [ ] **A7.1** Tratar `usuario_id`, `usuario_nome` e `destinatario` nulos em todas as telas ("outro usuário").
-- [ ] **A7.2** Revisar o tratamento de erros em todos os formulários: `campo` destaca o campo; `mensagem` é exibida como veio.
-- [ ] **A7.3** Apagar `services/store.tsx`, `domain/seed.ts`, `domain/crypto.ts` e as regras de negócio de `domain/rules.ts` (manter só formatadores em `domain/format.ts`). Ocultar o que a API não tem (plano 3.5).
-- [ ] **A7.4** Remover referências a `localStorage` como banco, `VITE_DATA_MODE` e código morto.
+- [x] **A7.1** Tratar `usuario_id`, `usuario_nome` e `destinatario` nulos em todas as telas ("outro usuário").
+- [x] **A7.2** Revisar o tratamento de erros em todos os formulários: `campo` destaca o campo; `mensagem` é exibida como veio.
+- [x] **A7.3** Apagar `services/store.tsx`, `domain/seed.ts`, `domain/crypto.ts` e as regras de negócio de `domain/rules.ts` (manter só formatadores em `domain/format.ts`). Ocultar o que a API não tem (plano 3.5).
+- [x] **A7.4** Remover referências a `localStorage` como banco, `VITE_DATA_MODE` e código morto.
   - Pronto quando: `typecheck`, `test` e `build` passam e não resta import de `store`.
 
 ### Fase 8 · Testes

@@ -1,10 +1,10 @@
 import { ArrowLeft, ShieldAlert } from "lucide-react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { canAccessFeature } from "@/domain/rules";
+import { canAccessFeature } from "@/domain/acesso";
 import { PERFIL_LABEL } from "@/domain/labels";
 import type { FeatureKey } from "@/domain/types";
-import { useSemeia } from "@/services/store";
+import { useSession } from "@/services/session";
 
 interface ProtectedRouteProps {
   feature?: FeatureKey;
@@ -12,7 +12,7 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ feature, children }: ProtectedRouteProps) {
-  const { currentUser, loading } = useSemeia();
+  const { user: currentUser, loading } = useSession();
   const location = useLocation();
 
   if (loading) {

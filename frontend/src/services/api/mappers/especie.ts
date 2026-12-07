@@ -1,5 +1,5 @@
 import { conteudoDaEspecie } from "@/content/especies-conteudo";
-import { getWaterIntervalDays, normalizeText } from "@/domain/rules";
+import { normalizeText } from "@/domain/format";
 import type { Especie, NecessidadeAgua, NecessidadeLuz, TipoEspecie } from "@/domain/types";
 import type {
   EspecieAtualizacaoApi,
@@ -52,8 +52,6 @@ export function especieDaApi(dados: EspecieRespostaApi): Especie {
     tipo: TIPO_DA_API[dados.tipo as TipoEspecieApi] ?? "outro",
     cicloDias: dados.ciclo_dias,
     necessidadeAgua,
-    // A API só usa a necessidade de água; o intervalo sai da regra padrão (RF10).
-    intervaloIrrigacaoDias: getWaterIntervalDays(necessidadeAgua),
     necessidadeLuz: dados.necessidade_luz as NecessidadeLuz,
     imagemUrl,
     ativa: dados.ativo,

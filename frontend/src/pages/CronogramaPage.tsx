@@ -29,7 +29,7 @@ import {
   addDaysIso,
   formatDateBr,
   toIsoDate,
-} from "@/domain/rules";
+} from "@/domain/format";
 import {
   useAgenda,
   useDesfazerIrrigacao,
@@ -568,7 +568,7 @@ export function CronogramaPage() {
                           {formatDateBr(irr.dataRealizada ?? irr.dataPrevista)} {irr.horaRealizada ?? ""}
                         </strong>
                       </div>
-                      <div>Responsável: {irr.realizadaPorNome ?? "Equipe de campo"}</div>
+                      <div>Responsável: {irr.realizadaPorNome ?? "Outro usuário"}</div>
                     </div>
                   </div>
                 );

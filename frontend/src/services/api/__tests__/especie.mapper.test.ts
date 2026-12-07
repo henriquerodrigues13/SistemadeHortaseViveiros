@@ -30,12 +30,6 @@ describe("mapeamento de espécie", () => {
     expect(especieDaApi(respostaApi({ tipo: "outro" })).tipo).toBe("outro");
   });
 
-  it("calcula o intervalo de rega pela necessidade de água (RF10)", () => {
-    expect(especieDaApi(respostaApi({ necessidade_agua: "alta" })).intervaloIrrigacaoDias).toBe(1);
-    expect(especieDaApi(respostaApi({ necessidade_agua: "media" })).intervaloIrrigacaoDias).toBe(2);
-    expect(especieDaApi(respostaApi({ necessidade_agua: "baixa" })).intervaloIrrigacaoDias).toBe(4);
-  });
-
   it("anexa conteúdo educativo e imagem pelo nome popular", () => {
     const jambu = especieDaApi(respostaApi({ nome_popular: "JAMBÚ" }));
     expect(jambu.imagemUrl).toBe("/images/especie-jambu.jpg");

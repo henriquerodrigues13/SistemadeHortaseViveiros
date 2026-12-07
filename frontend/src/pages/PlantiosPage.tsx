@@ -38,18 +38,17 @@ import {
 } from "@/components/ui/select";
 import { SITUACAO_PLANTIO_LABEL } from "@/domain/labels";
 import {
-  calculateExpectedHarvestDate,
+  addDaysIso,
   formatDateBr,
-  formatDateTimeBr,
-  generateIrrigationTasks,
   isValidIsoDate,
   toIsoDate,
-} from "@/domain/rules";
+} from "@/domain/format";
 import { DomainError, type Plantio, type SituacaoPlantio } from "@/domain/types";
-import { useSemeia } from "@/services/store";
+import { formatarDataHoraUtcMenos3 } from "@/services/api/mappers/auditoria";
 import {
   useAgenda,
   useAlterarDataPlantio,
+  useAuditoria,
   useCriarPlantio,
   useEspecies,
   useExcluirPlantio,
@@ -59,7 +58,8 @@ import {
 import { percentualOcupacao } from "@/services/api/mappers/horta";
 
 export function PlantiosPage() {
-  const { visibleAuditoria } = useSemeia();
+  // Auditoria de plantios (API). Só os 100 registros mais recentes, para o diálogo do plantio.
+  const { data: auditoriaPlantios = [] } = useAuditoria({ entidade: "plantio", limite: 100 });
   const { data: hortas = [] } = useHortas();
   const { data: especiesTodas = [] } = useEspecies({ incluirInativas: true });
   const { data: lotes = [] } = useLotes();
@@ -126,18 +126,9 @@ export function PlantiosPage() {
 
   const previewCalculo = useMemo(() => {
     if (!especieSelecionada || !isValidIsoDate(dataPlantio)) return null;
-    const colheita = calculateExpectedHarvestDate(dataPlantio, especieSelecionada.cicloDias);
-    const regas = generateIrrigationTasks(
-      {
-        id: "preview",
-        hortaId: hortaSelecionada?.id ?? "",
-        dataPlantio,
-        dataColheitaPrevista: colheita,
-      },
-      especieSelecionada,
-    );
-    return { colheita, totalRegas: regas.length };
-  }, [especieSelecionada, dataPlantio, hortaSelecionada]);
+    // Mesma regra da API: colheita = plantio + ciclo da espécie. As regas são geradas pelo backend.
+    return { colheita: addDaysIso(dataPlantio, especieSelecionada.cicloDias) };
+  }, [especieSelecionada, dataPlantio]);
 
   const lotesCompatíveis = useMemo(() => {
     if (!especieSelecionada) return [];
@@ -205,7 +196,7 @@ export function PlantiosPage() {
     if (!editPlantio || !isValidIsoDate(novaData)) return null;
     const esp = especieMap.get(editPlantio.especieId);
     if (!esp) return null;
-    return calculateExpectedHarvestDate(novaData, esp.cicloDias);
+    return addDaysIso(novaData, esp.cicloDias);
   }, [editPlantio, novaData, especieMap]);
 
   return (
@@ -388,7 +379,7 @@ export function PlantiosPage() {
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="plt-horta">Horta ou viveiro</Label>
               <Select value={hortaId} onValueChange={setHortaId}>
-                <SelectTrigger id="plt-horta" aria-invalid={campoErro === "hortaId"}>
+                <SelectTrigger id="plt-horta" aria-invalid={campoErro === "horta_id"}>
                   <SelectValue placeholder="Selecione a unidade" />
                 </SelectTrigger>
                 <SelectContent>
@@ -418,7 +409,7 @@ export function PlantiosPage() {
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="plt-esp">Espécie</Label>
                 <Select value={especieId} onValueChange={setEspecieId}>
-                  <SelectTrigger id="plt-esp">
+                  <SelectTrigger id="plt-esp" aria-invalid={campoErro === "especie_id"}>
                     <SelectValue placeholder="Selecione a espécie" />
                   </SelectTrigger>
                   <SelectContent>
@@ -442,7 +433,7 @@ export function PlantiosPage() {
                   id="plt-data"
                   type="date"
                   required
-                  aria-invalid={campoErro === "dataPlantio"}
+                  aria-invalid={campoErro === "data_plantio"}
                   value={dataPlantio}
                   onChange={(e) => setDataPlantio(e.target.value)}
                 />
@@ -466,7 +457,7 @@ export function PlantiosPage() {
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="plt-lote">Consumir mudas de lote do viveiro (opcional)</Label>
                 <Select value={loteOrigemId} onValueChange={setLoteOrigemId}>
-                  <SelectTrigger id="plt-lote">
+                  <SelectTrigger id="plt-lote" aria-invalid={campoErro === "lote_mudas_id"}>
                     <SelectValue placeholder="Plantio direto / sem lote" />
                   </SelectTrigger>
                   <SelectContent>
@@ -489,9 +480,6 @@ export function PlantiosPage() {
                   <Sprout className="size-4 text-primary" aria-hidden="true" />
                   Colheita prevista:{" "}
                   <strong className="font-mono">{formatDateBr(previewCalculo.colheita)}</strong>
-                </span>
-                <span className="font-mono font-semibold text-[var(--water)]">
-                  {previewCalculo.totalRegas} regas geradas
                 </span>
               </div>
             ) : null}
@@ -563,22 +551,18 @@ export function PlantiosPage() {
               Histórico de auditoria · {auditTarget?.codigo}
             </DialogTitle>
             <DialogDescription>
-              Registros de criação, alterações e irrigações associadas a este plantio.
+              Registros de criação e alterações deste plantio.
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2 max-h-72 overflow-y-auto">
-            {visibleAuditoria
-              .filter(
-                (a) =>
-                  a.entidadeId === auditTarget?.id ||
-                  (auditTarget && a.resumo.includes(auditTarget.codigo)),
-              )
+            {auditoriaPlantios
+              .filter((a) => a.entidadeId === auditTarget?.id)
               .map((a) => (
                 <div key={a.id} className="rounded-lg border p-3 text-xs flex flex-col gap-1">
                   <div className="flex items-center justify-between gap-2">
                     <strong className="text-foreground">{a.usuarioNome}</strong>
                     <span className="font-mono text-muted-foreground">
-                      {formatDateTimeBr(a.dataHora)}
+                      {formatarDataHoraUtcMenos3(a.dataHoraUtc)}
                     </span>
                   </div>
                   <p className="text-muted-foreground">{a.resumo}</p>

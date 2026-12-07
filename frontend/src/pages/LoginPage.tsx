@@ -7,15 +7,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PROJECT_TEAM } from "@/domain/seed";
+import { PROJECT_TEAM } from "@/content/equipe";
 import { DomainError } from "@/domain/types";
 import { type ContaDemo, CONTAS_DEMO } from "@/services/api/demo";
-import { useSemeia } from "@/services/store";
 import { useSession } from "@/services/session";
 
 export function LoginPage() {
-  const { currentUser, loading } = useSemeia();
-  const { login } = useSession();
+  const { user: currentUser, loading, login } = useSession();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");

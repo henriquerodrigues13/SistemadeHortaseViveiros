@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAccessFeature } from "../rules";
+import { canAccessFeature } from "../acesso";
 import type { PerfilUsuario, Usuario } from "../types";
 
 function usuario(perfil: PerfilUsuario): Usuario {

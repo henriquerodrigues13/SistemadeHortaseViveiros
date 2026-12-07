@@ -1,5 +1,5 @@
 import type { ConteudoEducativo } from "@/domain/types";
-import { normalizeText } from "@/domain/rules";
+import { normalizeText } from "@/domain/format";
 
 /**
  * Conteúdo educativo e imagens das espécies (plano, seção 2 e A2.5).

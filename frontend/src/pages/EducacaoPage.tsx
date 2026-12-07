@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AGUA_LABEL, LUZ_LABEL, TIPO_ESPECIE_LABEL } from "@/domain/labels";
-import { searchSpecies } from "@/domain/rules";
+import { normalizeText } from "@/domain/format";
 import type { Especie } from "@/domain/types";
 import { useEspecies } from "@/services/api/hooks";
 
@@ -156,5 +156,17 @@ export function EducacaoPage() {
         onOpenChange={(o) => !o && setSelecionada(null)}
       />
     </div>
+  );
+}
+
+/** Busca instantânea de espécies por nome popular ou científico, ignorando acentos e caixa. */
+function searchSpecies(especies: Especie[], termo: string): Especie[] {
+  const q = normalizeText(termo);
+  if (!q) return especies;
+  return especies.filter(
+    (e) =>
+      e.nomeNormalizado.includes(q) ||
+      normalizeText(e.nomeCientifico).includes(q) ||
+      normalizeText(e.codigo).includes(q),
   );
 }

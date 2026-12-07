@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, ClipboardCheck, Search, Wrench } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardCheck, Search } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,17 +20,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { normalizeText } from "@/domain/rules";
+import { normalizeText } from "@/domain/format";
 import { useAuditoria } from "@/services/api/hooks";
 import { ENTIDADE_LABEL, formatarDataHoraUtcMenos3 } from "@/services/api/mappers/auditoria";
-import { useSemeia } from "@/services/store";
+import { useSession } from "@/services/session";
 
 /** Registros por página. A API aceita até 500. */
 const LIMITE = 25;
 
 export function AuditoriaPage() {
-  // Usado só pelo painel do Administrador Hoot (parâmetros locais, ver fase 7).
-  const { db, currentUser } = useSemeia();
+  const { user: currentUser } = useSession();
   const [busca, setBusca] = useState("");
   const [entidadeFiltro, setEntidadeFiltro] = useState("todas");
   const [operacaoFiltro, setOperacaoFiltro] = useState("todas");
@@ -78,44 +77,6 @@ export function AuditoriaPage() {
           </p>
         </div>
       </div>
-
-      {/* Painel exclusivo do Administrador Hoot */}
-      {currentUser?.perfil === "hoot" && db ? (
-        <section className="rounded-xl border bg-card p-5 flex flex-col gap-4">
-          <div className="flex items-center gap-2">
-            <Wrench className="size-4 text-primary" aria-hidden="true" />
-            <h2 className="font-display text-lg font-semibold text-foreground">
-              Parâmetros operacionais do sistema (Administrador Hoot)
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-            <div className="rounded-lg bg-surface-subtle/70 p-3 flex flex-col gap-0.5">
-              <span className="text-muted-foreground">Tempo máx. busca e agenda</span>
-              <strong className="font-mono text-base text-foreground">
-                ≤ {db.configuracao.tempoRespostaMaxSegundos}s
-              </strong>
-            </div>
-            <div className="rounded-lg bg-surface-subtle/70 p-3 flex flex-col gap-0.5">
-              <span className="text-muted-foreground">Antecedência de alertas</span>
-              <strong className="font-mono text-base text-foreground">
-                {db.configuracao.alertaAntecedenciaDias} dia
-              </strong>
-            </div>
-            <div className="rounded-lg bg-surface-subtle/70 p-3 flex flex-col gap-0.5">
-              <span className="text-muted-foreground">Intervalo de reenvio e-mail</span>
-              <strong className="font-mono text-base text-foreground">
-                {db.configuracao.emailReenvioIntervaloMin} min
-              </strong>
-            </div>
-            <div className="rounded-lg bg-surface-subtle/70 p-3 flex flex-col gap-0.5">
-              <span className="text-muted-foreground">Máximo de tentativas</span>
-              <strong className="font-mono text-base text-foreground">
-                {db.configuracao.emailReenvioMaxTentativas} tentativas
-              </strong>
-            </div>
-          </div>
-        </section>
-      ) : null}
 
       {/* Filtros */}
       <div className="rounded-xl border bg-card p-4 grid grid-cols-1 sm:grid-cols-12 gap-3">

@@ -116,7 +116,6 @@ export interface Especie {
   tipo: TipoEspecie;
   cicloDias: number;
   necessidadeAgua: NecessidadeAgua;
-  intervaloIrrigacaoDias: number;
   necessidadeLuz: NecessidadeLuz;
   imagemUrl: string;
   ativa: boolean;
@@ -217,42 +216,6 @@ export interface MovimentacaoMuda {
   criadoEm: string;
 }
 
-export interface RegistroAuditoria {
-  id: string;
-  dataHora: string;
-  usuarioId: string;
-  usuarioNome: string;
-  usuarioPerfil: PerfilUsuario;
-  entidade: "plantio" | "irrigacao" | "colheita" | "especie" | "horta" | "usuario" | "viveiro" | "notificacao";
-  entidadeId: string;
-  hortaId?: string;
-  acao: "criacao" | "edicao" | "irrigacao_registrada" | "inativacao" | "reativacao" | "baixa_mudas" | "envio_email" | "remocao";
-  resumo: string;
-}
-
-export interface HistoricoTentativaEmail {
-  tentativa: number;
-  dataHora: string;
-  sucesso: boolean;
-  detalhe: string;
-}
-
-export interface LogEmailResumo {
-  id: string;
-  hortaId: string;
-  hortaNome: string;
-  destinatarios: string[];
-  dataReferencia: string;
-  status: "enviado" | "aguardando_reenvio" | "falha_definitiva";
-  tentativas: number;
-  maxTentativas: number;
-  intervaloMinutos: number;
-  proximaTentativaEm?: string;
-  ultimoErro?: string;
-  conteudoResumo: string;
-  historico: HistoricoTentativaEmail[];
-}
-
 export interface AlertaOperacional {
   id: string;
   tipo: "irrigacao" | "colheita";
@@ -268,24 +231,3 @@ export interface AlertaOperacional {
   irrigacaoId?: string;
 }
 
-export interface ConfiguracaoSistema {
-  tempoRespostaMaxSegundos: number;
-  alertaAntecedenciaDias: number;
-  emailReenvioIntervaloMin: number;
-  emailReenvioMaxTentativas: number;
-}
-
-export interface SemeiaDatabase {
-  versao: number;
-  configuracao: ConfiguracaoSistema;
-  usuarios: Usuario[];
-  especies: Especie[];
-  hortas: Horta[];
-  plantios: Plantio[];
-  irrigacoes: Irrigacao[];
-  colheitas: Colheita[];
-  lotesMudas: LoteMudas[];
-  movimentacoesMudas: MovimentacaoMuda[];
-  auditoria: RegistroAuditoria[];
-  logsEmail: LogEmailResumo[];
-}

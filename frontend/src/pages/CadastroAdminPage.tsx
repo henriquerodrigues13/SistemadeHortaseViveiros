@@ -9,12 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DomainError } from "@/domain/types";
-import { useSemeia } from "@/services/store";
 import { useSession } from "@/services/session";
 
 export function CadastroAdminPage() {
-  const { currentUser } = useSemeia();
-  const { cadastrarAdministrador } = useSession();
+  const { user: currentUser, cadastrarAdministrador } = useSession();
   const navigate = useNavigate();
   const reducedMotion = usePrefersReducedMotion();
 

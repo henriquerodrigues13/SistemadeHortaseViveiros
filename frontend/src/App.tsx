@@ -19,7 +19,6 @@ import { LoginPage } from "@/pages/LoginPage";
 import { PlantiosPage } from "@/pages/PlantiosPage";
 import { UsuariosPage } from "@/pages/UsuariosPage";
 import { ViveiroPage } from "@/pages/ViveiroPage";
-import { SemeiaProvider } from "@/services/store";
 import { SessionProvider } from "@/services/session";
 import { consumirAvisoSessao } from "@/services/api/sessao";
 
@@ -37,7 +36,6 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <SessionProvider>
-        <SemeiaProvider>
           <TooltipProvider>
             <BrowserRouter>
               <Routes>
@@ -82,7 +80,6 @@ export function App() {
             <Toaster richColors position="bottom-right" />
             <AvisoSessao />
           </TooltipProvider>
-        </SemeiaProvider>
       </SessionProvider>
     </MotionConfig>
   );

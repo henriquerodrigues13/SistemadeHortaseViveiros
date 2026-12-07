@@ -30,7 +30,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { PERFIL_LABEL } from "@/domain/labels";
-import { useSemeia } from "@/services/store";
+import { useAlertas, useHortas } from "@/services/api/hooks";
+import { useSession } from "@/services/session";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -51,7 +52,9 @@ function getInitials(name: string): string {
 }
 
 export function AppShell() {
-  const { currentUser, logout, urgentAlerts, visibleHortas } = useSemeia();
+  const { user: currentUser, logout } = useSession();
+  const { data: urgentAlerts = [] } = useAlertas();
+  const { data: visibleHortas = [] } = useHortas();
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();

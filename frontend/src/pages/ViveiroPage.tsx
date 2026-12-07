@@ -34,7 +34,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatDateBr, toIsoDate } from "@/domain/rules";
+import { formatDateBr, toIsoDate } from "@/domain/format";
 import { DomainError, type LoteMudas } from "@/domain/types";
 import {
   useCriarLote,
@@ -45,14 +45,14 @@ import {
   useRegistrarDoacao,
 } from "@/services/api/hooks";
 
-/** Mensagem do erro da API. Estoque excedido mostra o saldo que a API devolve em `detalhes`. */
+/** Mensagem da API como veio (ela já traz o saldo disponível quando o estoque é excedido). */
 function mensagemDeErro(err: unknown, padrao: string): string {
-  if (!(err instanceof DomainError)) return padrao;
-  const saldo = err.detalhes.saldo;
-  if (typeof saldo === "number") {
-    return `Quantidade acima do estoque do lote. Saldo disponível: ${saldo} mudas.`;
-  }
-  return err.mensagem || padrao;
+  return err instanceof DomainError && err.mensagem ? err.mensagem : padrao;
+}
+
+/** Campo da API apontado pelo erro, para destacar o controle certo. */
+function campoDeErro(err: unknown): string | null {
+  return err instanceof DomainError ? err.campo : null;
 }
 
 export function ViveiroPage() {
@@ -88,6 +88,7 @@ export function ViveiroPage() {
   const [qtdInicial, setQtdInicial] = useState("150");
   const [dataProducao, setDataProducao] = useState(toIsoDate());
   const [erroLote, setErroLote] = useState<string | null>(null);
+  const [campoLote, setCampoLote] = useState<string | null>(null);
 
   // Doação (RF23, RF24, RNF11). Só doação: a API não baixa lote para plantio por aqui.
   const [baixaLote, setBaixaLote] = useState<LoteMudas | null>(null);
@@ -95,6 +96,7 @@ export function ViveiroPage() {
   const [destinatario, setDestinatario] = useState("");
   const [dataMov, setDataMov] = useState(toIsoDate());
   const [erroBaixa, setErroBaixa] = useState<string | null>(null);
+  const [campoBaixa, setCampoBaixa] = useState<string | null>(null);
 
   // Saldo atualizado: o lote aberto é relido da lista após cada operação.
   const loteBaixa = baixaLote
@@ -107,12 +109,14 @@ export function ViveiroPage() {
     setQtdInicial("120");
     setDataProducao(toIsoDate());
     setErroLote(null);
+    setCampoLote(null);
     setNovoOpen(true);
   };
 
   const handleCreateLote = async (e: React.FormEvent) => {
     e.preventDefault();
     setErroLote(null);
+    setCampoLote(null);
     try {
       const novo = await criarLoteMutation.mutateAsync({
         viveiroId: viveiroId || viveiros[0]?.id || "",
@@ -124,6 +128,7 @@ export function ViveiroPage() {
       setNovoOpen(false);
     } catch (err) {
       setErroLote(mensagemDeErro(err, "Erro ao cadastrar lote."));
+      setCampoLote(campoDeErro(err));
     }
   };
 
@@ -133,12 +138,14 @@ export function ViveiroPage() {
     setDestinatario("");
     setDataMov(toIsoDate());
     setErroBaixa(null);
+    setCampoBaixa(null);
   };
 
   const handleBaixa = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!baixaLote) return;
     setErroBaixa(null);
+    setCampoBaixa(null);
     try {
       await doacaoMutation.mutateAsync({
         loteId: baixaLote.id,
@@ -152,6 +159,7 @@ export function ViveiroPage() {
       setBaixaLote(null);
     } catch (err) {
       setErroBaixa(mensagemDeErro(err, "Erro ao registrar doação."));
+      setCampoBaixa(campoDeErro(err));
     }
   };
 
@@ -408,7 +416,7 @@ export function ViveiroPage() {
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="viv-sel">Viveiro de origem</Label>
               <Select value={viveiroId} onValueChange={setViveiroId}>
-                <SelectTrigger id="viv-sel">
+                <SelectTrigger id="viv-sel" aria-invalid={campoLote === "horta_id"}>
                   <SelectValue placeholder="Selecione o viveiro" />
                 </SelectTrigger>
                 <SelectContent>
@@ -426,7 +434,7 @@ export function ViveiroPage() {
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="viv-esp">Espécie</Label>
               <Select value={especieId} onValueChange={setEspecieId}>
-                <SelectTrigger id="viv-esp">
+                <SelectTrigger id="viv-esp" aria-invalid={campoLote === "especie_id"}>
                   <SelectValue placeholder="Selecione a espécie" />
                 </SelectTrigger>
                 <SelectContent>
@@ -446,6 +454,7 @@ export function ViveiroPage() {
                 <Label htmlFor="viv-qtd">Quantidade de mudas</Label>
                 <Input
                   id="viv-qtd"
+                  aria-invalid={campoLote === "quantidade"}
                   type="number"
                   min={1}
                   required
@@ -458,6 +467,7 @@ export function ViveiroPage() {
                 <Label htmlFor="viv-data">Data de produção</Label>
                 <Input
                   id="viv-data"
+                  aria-invalid={campoLote === "data_producao"}
                   type="date"
                   required
                   value={dataProducao}
@@ -501,6 +511,7 @@ export function ViveiroPage() {
               <Label htmlFor="bx-qtd">Quantidade</Label>
               <Input
                 id="bx-qtd"
+                aria-invalid={campoBaixa === "quantidade"}
                 type="number"
                 min={1}
                 required
@@ -514,6 +525,7 @@ export function ViveiroPage() {
                 <Label htmlFor="bx-data">Data</Label>
                 <Input
                   id="bx-data"
+                  aria-invalid={campoBaixa === "data"}
                   type="date"
                   required
                   value={dataMov}
@@ -524,6 +536,7 @@ export function ViveiroPage() {
                 <Label htmlFor="bx-dest">Descrição do destino</Label>
                 <Input
                   id="bx-dest"
+                  aria-invalid={campoBaixa === "destinatario"}
                   required
                   minLength={2}
                   maxLength={100}

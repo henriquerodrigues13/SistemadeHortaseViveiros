@@ -10,6 +10,7 @@ export interface ResponsavelTela {
   telefone: string;
   perfil: PerfilUsuario;
   hortaId?: string;
+  ativo: boolean;
 }
 
 /** Campos do formulário de cadastro de responsável. */
@@ -29,6 +30,7 @@ export function responsavelDaApi(dados: ResponsavelRespostaApi): ResponsavelTela
     telefone: dados.telefone ?? "",
     perfil: perfilDaApi(dados.tipo_perfil),
     hortaId: dados.horta_id != null ? String(dados.horta_id) : undefined,
+    ativo: dados.ativo,
   };
 }
 
