@@ -42,25 +42,32 @@ import {
   formatDateBr,
   formatDateTimeBr,
   generateIrrigationTasks,
-  getGardenCapacityUsage,
   isValidIsoDate,
   toIsoDate,
 } from "@/domain/rules";
 import { DomainError, type Plantio, type SituacaoPlantio } from "@/domain/types";
 import { useSemeia } from "@/services/store";
+import {
+  useAgenda,
+  useAlterarDataPlantio,
+  useCriarPlantio,
+  useEspecies,
+  useExcluirPlantio,
+  useHortas,
+  useLotes,
+} from "@/services/api/hooks";
+import { percentualOcupacao } from "@/services/api/mappers/horta";
 
 export function PlantiosPage() {
-  const {
-    db,
-    visibleHortas,
-    visiblePlantios,
-    visibleIrrigacoes,
-    visibleLotes,
-    visibleAuditoria,
-    createPlantio,
-    updatePlantioDate,
-    deletePlantio,
-  } = useSemeia();
+  const { visibleAuditoria } = useSemeia();
+  const { data: hortas = [] } = useHortas();
+  const { data: especiesTodas = [] } = useEspecies({ incluirInativas: true });
+  const { data: lotes = [] } = useLotes();
+  const { data: agenda } = useAgenda();
+  const plantios = agenda?.plantios ?? [];
+  const criarPlantioMutation = useCriarPlantio();
+  const alterarDataMutation = useAlterarDataPlantio();
+  const excluirPlantioMutation = useExcluirPlantio();
 
   const [hortaFiltro, setHortaFiltro] = useState("todas");
   const [situacaoFiltro, setSituacaoFiltro] = useState<"todas" | SituacaoPlantio>("todas");
@@ -70,11 +77,9 @@ export function PlantiosPage() {
   const [novoOpen, setNovoOpen] = useState(false);
   const [hortaId, setHortaId] = useState("");
   const [especieId, setEspecieId] = useState("");
-  const [canteiro, setCanteiro] = useState("");
   const [dataPlantio, setDataPlantio] = useState(toIsoDate());
   const [quantidade, setQuantidade] = useState("40");
   const [loteOrigemId, setLoteOrigemId] = useState("nenhum");
-  const [observacoes, setObservacoes] = useState("");
   const [formErro, setFormErro] = useState<string | null>(null);
   const [campoErro, setCampoErro] = useState<string | null>(null);
 
@@ -88,30 +93,35 @@ export function PlantiosPage() {
   const [auditTarget, setAuditTarget] = useState<Plantio | null>(null);
 
   const especieMap = useMemo(
-    () => new Map((db?.especies ?? []).map((e) => [e.id, e])),
-    [db?.especies],
+    () => new Map((especiesTodas ?? []).map((e) => [e.id, e])),
+    [especiesTodas],
   );
   const hortaMap = useMemo(
-    () => new Map(visibleHortas.map((h) => [h.id, h])),
-    [visibleHortas],
+    () => new Map(hortas.map((h) => [h.id, h])),
+    [hortas],
   );
   const especiesAtivas = useMemo(
-    () => (db?.especies ?? []).filter((e) => e.ativa),
-    [db?.especies],
+    () => (especiesTodas ?? []).filter((e) => e.ativa),
+    [especiesTodas],
   );
 
   const plantiosFiltrados = useMemo(() => {
-    return visiblePlantios.filter((p) => {
+    return plantios.filter((p) => {
       if (hortaFiltro !== "todas" && p.hortaId !== hortaFiltro) return false;
       if (situacaoFiltro !== "todas" && p.situacao !== situacaoFiltro) return false;
       return true;
     });
-  }, [visiblePlantios, hortaFiltro, situacaoFiltro]);
+  }, [plantios, hortaFiltro, situacaoFiltro]);
 
-  const hortaSelecionada = hortaMap.get(hortaId) ?? visibleHortas[0];
+  const hortaSelecionada = hortaMap.get(hortaId) ?? hortas[0];
   const especieSelecionada = especieMap.get(especieId) ?? especiesAtivas[0];
+  // Ocupação vem da API (ocupacao e capacidade_livre da horta).
   const usoHortaSelecionada = hortaSelecionada
-    ? getGardenCapacityUsage(hortaSelecionada, db?.plantios ?? [])
+    ? {
+        ocupadas: hortaSelecionada.ocupacao ?? 0,
+        livre: hortaSelecionada.capacidadeLivre ?? 0,
+        percentual: percentualOcupacao(hortaSelecionada),
+      }
     : null;
 
   const previewCalculo = useMemo(() => {
@@ -131,36 +141,32 @@ export function PlantiosPage() {
 
   const lotesCompatíveis = useMemo(() => {
     if (!especieSelecionada) return [];
-    return visibleLotes.filter(
+    return lotes.filter(
       (l) => l.especieId === especieSelecionada.id && l.saldoAtual > 0,
     );
-  }, [visibleLotes, especieSelecionada]);
+  }, [lotes, especieSelecionada]);
 
   const abrirNovo = () => {
-    setHortaId(visibleHortas[0]?.id ?? "");
+    setHortaId(hortas[0]?.id ?? "");
     setEspecieId(especiesAtivas[0]?.id ?? "");
-    setCanteiro("");
     setDataPlantio(toIsoDate());
     setQuantidade("40");
     setLoteOrigemId("nenhum");
-    setObservacoes("");
     setFormErro(null);
     setCampoErro(null);
     setNovoOpen(true);
   };
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormErro(null);
     setCampoErro(null);
     try {
-      const novo = createPlantio({
-        hortaId: hortaId || visibleHortas[0]?.id || "",
+      const novo = await criarPlantioMutation.mutateAsync({
+        hortaId: hortaId || hortas[0]?.id || "",
         especieId: especieId || especiesAtivas[0]?.id || "",
-        canteiro,
         dataPlantio,
         quantidade: Number(quantidade),
-        observacoes,
         loteOrigemId: loteOrigemId !== "nenhum" ? loteOrigemId : undefined,
       });
       toast.success(
@@ -177,12 +183,15 @@ export function PlantiosPage() {
     }
   };
 
-  const handleUpdateDate = (e: React.FormEvent) => {
+  const handleUpdateDate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editPlantio) return;
     setEditErro(null);
     try {
-      const atualizado = updatePlantioDate(editPlantio.id, novaData);
+      const atualizado = await alterarDataMutation.mutateAsync({
+        id: editPlantio.id,
+        dataPlantio: novaData,
+      });
       toast.success(
         `Data alterada! Nova colheita prevista: ${formatDateBr(atualizado.dataColheitaPrevista)} e cronograma recalculado.`,
       );
@@ -225,8 +234,8 @@ export function PlantiosPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectItem value="todas">Todas as unidades ({visibleHortas.length})</SelectItem>
-              {visibleHortas.map((h) => (
+              <SelectItem value="todas">Todas as unidades ({hortas.length})</SelectItem>
+              {hortas.map((h) => (
                 <SelectItem key={h.id} value={h.id}>
                   {h.nome}
                 </SelectItem>
@@ -310,7 +319,7 @@ export function PlantiosPage() {
                         </Badge>
                       </div>
                       <span className="text-xs text-muted-foreground">
-                        {horta?.nome} · {p.canteiro} ·{" "}
+                        {horta?.nome}{p.canteiro ? ` · ${p.canteiro}` : ""} ·{" "}
                         <strong className="font-mono text-foreground">{p.quantidade}</strong> plantas
                       </span>
                     </div>
@@ -352,7 +361,7 @@ export function PlantiosPage() {
                   </div>
                 </div>
 
-                <PhenologyBar plantio={p} irrigacoes={visibleIrrigacoes} />
+                <PhenologyBar plantio={p} irrigacoes={agenda?.irrigacoes ?? []} />
               </motion.article>
             );
           })
@@ -384,7 +393,7 @@ export function PlantiosPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    {visibleHortas.map((h) => (
+                    {hortas.map((h) => (
                       <SelectItem key={h.id} value={h.id}>
                         {h.nome}
                       </SelectItem>
@@ -424,16 +433,6 @@ export function PlantiosPage() {
                 </Select>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="plt-cant">Canteiro / Bancada</Label>
-                <Input
-                  id="plt-cant"
-                  required
-                  value={canteiro}
-                  onChange={(e) => setCanteiro(e.target.value)}
-                  placeholder="Ex.: Canteiro B1"
-                />
-              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -601,10 +600,16 @@ export function PlantiosPage() {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => {
+              onClick={async () => {
                 if (deleteTarget) {
-                  deletePlantio(deleteTarget.id);
-                  toast.success(`Plantio ${deleteTarget.codigo} removido.`);
+                  try {
+                    await excluirPlantioMutation.mutateAsync(deleteTarget.id);
+                    toast.success(`Plantio ${deleteTarget.codigo} removido.`);
+                  } catch (err) {
+                    toast.error(
+                      err instanceof DomainError ? err.mensagem : "Não foi possível remover o plantio.",
+                    );
+                  }
                   setDeleteTarget(null);
                 }
               }}

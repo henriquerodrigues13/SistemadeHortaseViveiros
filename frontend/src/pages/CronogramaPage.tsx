@@ -28,13 +28,26 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   addDaysIso,
   formatDateBr,
-  getIrrigationComputedStatus,
   toIsoDate,
 } from "@/domain/rules";
-import { useSemeia } from "@/services/store";
+import {
+  useAgenda,
+  useDesfazerIrrigacao,
+  useEspecies,
+  useHortas,
+  useRealizarIrrigacao,
+} from "@/services/api/hooks";
+import { DomainError } from "@/domain/types";
 import { cn } from "@/lib/utils";
 
 type EventoTipo = "irrigacao" | "plantio" | "colheita_prevista";
+
+/** Turnos de rega que a API informa para espécies de alta necessidade de água. */
+const TURNO_LABEL: Record<string, string> = { manha: "manhã", tarde: "tarde" };
+
+function diasEntre(inicio: string, fim: string): number {
+  return Math.round((Date.parse(fim) - Date.parse(inicio)) / 86_400_000);
+}
 
 interface EventoCronograma {
   id: string;
@@ -51,14 +64,13 @@ interface EventoCronograma {
 }
 
 export function CronogramaPage() {
-  const {
-    db,
-    visibleHortas,
-    visiblePlantios,
-    visibleIrrigacoes,
-    registerIrrigacao,
-    undoIrrigacao,
-  } = useSemeia();
+  const { data: hortasApi = [] } = useHortas();
+  const { data: especiesList = [] } = useEspecies({ incluirInativas: true });
+  const { data: agenda } = useAgenda();
+  const realizarIrrigacaoMutation = useRealizarIrrigacao();
+  const desfazerIrrigacaoMutation = useDesfazerIrrigacao();
+  const hortas = hortasApi;
+  const plantios = agenda?.plantios ?? [];
 
   const todayIso = toIsoDate();
   const [hortaFiltro, setHortaFiltro] = useState("todas");
@@ -71,82 +83,75 @@ export function CronogramaPage() {
   const reducedMotion = usePrefersReducedMotion();
 
   const especieMap = useMemo(
-    () => new Map((db?.especies ?? []).map((e) => [e.id, e])),
-    [db?.especies],
+    () => new Map((especiesList ?? []).map((e) => [e.id, e])),
+    [especiesList],
   );
   const hortaMap = useMemo(
-    () => new Map(visibleHortas.map((h) => [h.id, h])),
-    [visibleHortas],
+    () => new Map(hortas.map((h) => [h.id, h])),
+    [hortas],
   );
   const plantioMap = useMemo(
-    () => new Map(visiblePlantios.map((p) => [p.id, p])),
-    [visiblePlantios],
+    () => new Map(plantios.map((p) => [p.id, p])),
+    [plantios],
   );
 
-  // RF11: consolida plantio, irrigação e colheita prevista em um único cronograma
+  // RF11: o cronograma já vem consolidado da API (plantio, irrigação e colheita prevista)
   const eventos = useMemo(() => {
     const lista: EventoCronograma[] = [];
 
-    for (const irr of visibleIrrigacoes) {
-      const plantio = plantioMap.get(irr.plantioId);
-      if (!plantio) continue;
-      const horta = hortaMap.get(irr.hortaId);
-      const especie = especieMap.get(plantio.especieId);
-      const st = getIrrigationComputedStatus(irr, todayIso);
-
-      lista.push({
-        id: `ev-irr-${irr.id}`,
-        tipo: "irrigacao",
-        data: irr.dataPrevista,
-        hortaId: irr.hortaId,
+    for (const ev of agenda?.eventos ?? []) {
+      const horta = hortaMap.get(ev.hortaId);
+      const base = {
+        hortaId: ev.hortaId,
         hortaNome: horta?.nome ?? "",
-        especieNome: especie?.nomePopular ?? "",
-        canteiro: plantio.canteiro,
-        atrasado: st === "atrasada",
-        realizada: st === "realizada",
-        irrigacaoId: irr.id,
-        meta:
-          st === "realizada"
-            ? `Realizada em ${formatDateBr(irr.dataRealizada ?? irr.dataPrevista)} ${irr.horaRealizada ?? ""} por ${irr.realizadaPorNome ?? ""}`
-            : st === "atrasada"
-              ? "Irrigação vencida e sem registro"
-              : "Irrigação programada",
-      });
-    }
+        especieNome: ev.especieNome,
+        canteiro: "",
+      };
+      const turno = ev.turno ? ` · ${TURNO_LABEL[ev.turno] ?? ev.turno}` : "";
 
-    for (const p of visiblePlantios) {
-      const horta = hortaMap.get(p.hortaId);
-      const especie = especieMap.get(p.especieId);
-
-      lista.push({
-        id: `ev-plt-${p.id}`,
-        tipo: "plantio",
-        data: p.dataPlantio,
-        hortaId: p.hortaId,
-        hortaNome: horta?.nome ?? "",
-        especieNome: especie?.nomePopular ?? "",
-        canteiro: p.canteiro,
-        atrasado: false,
-        realizada: true,
-        meta: `${p.codigo} · ${p.quantidade} plantas`,
-      });
-
-      lista.push({
-        id: `ev-col-${p.id}`,
-        tipo: "colheita_prevista",
-        data: p.dataColheitaPrevista,
-        hortaId: p.hortaId,
-        hortaNome: horta?.nome ?? "",
-        especieNome: especie?.nomePopular ?? "",
-        canteiro: p.canteiro,
-        atrasado: p.situacao !== "colhido" && p.dataColheitaPrevista < todayIso,
-        realizada: p.situacao === "colhido",
-        meta: `${p.codigo} · Previsão de colheita (${especie?.cicloDias ?? 0} dias)`,
-      });
+      if (ev.tipo === "irrigacao") {
+        const realizada = ev.status === "realizada";
+        const atrasada = ev.status === "atrasada";
+        lista.push({
+          id: `ev-irr-${ev.irrigacaoId}`,
+          tipo: "irrigacao",
+          data: ev.data,
+          ...base,
+          atrasado: atrasada,
+          realizada,
+          irrigacaoId: ev.irrigacaoId,
+          meta: realizada
+            ? `Realizada em ${formatDateBr(ev.dataRealizada ?? ev.data)}${ev.usuarioNome ? ` por ${ev.usuarioNome}` : ""}`
+            : atrasada
+              ? `Irrigação vencida e sem registro${turno}`
+              : `Irrigação programada${turno}`,
+        });
+      } else if (ev.tipo === "plantio") {
+        lista.push({
+          id: `ev-plt-${ev.plantioId}`,
+          tipo: "plantio",
+          data: ev.data,
+          ...base,
+          atrasado: false,
+          realizada: true,
+          meta: `#${ev.plantioId} · ${ev.quantidade} plantas`,
+        });
+      } else {
+        const plantio = plantioMap.get(ev.plantioId);
+        lista.push({
+          id: `ev-col-${ev.plantioId}`,
+          tipo: "colheita_prevista",
+          data: ev.data,
+          ...base,
+          atrasado: plantio ? plantio.situacao !== "colhido" && ev.data < todayIso : false,
+          realizada: plantio?.situacao === "colhido",
+          meta: `#${ev.plantioId} · Previsão de colheita (${plantio ? diasEntre(plantio.dataPlantio, ev.data) : 0} dias)`,
+        });
+      }
     }
 
     return lista.sort((a, b) => a.data.localeCompare(b.data));
-  }, [visibleIrrigacoes, visiblePlantios, plantioMap, hortaMap, especieMap, todayIso]);
+  }, [agenda?.eventos, hortaMap, plantioMap, todayIso]);
 
   const eventosFiltrados = useMemo(() => {
     return eventos.filter((ev) => {
@@ -170,10 +175,10 @@ export function CronogramaPage() {
 
   // Histórico de irrigações realizadas (RF12)
   const historicoIrrigacoes = useMemo(() => {
-    return visibleIrrigacoes
+    return (agenda?.historico ?? [])
       .filter((i) => i.status === "realizada" && (hortaFiltro === "todas" || i.hortaId === hortaFiltro))
       .sort((a, b) => (b.dataRealizada ?? b.dataPrevista).localeCompare(a.dataRealizada ?? a.dataPrevista));
-  }, [visibleIrrigacoes, hortaFiltro]);
+  }, [agenda?.historico, hortaFiltro]);
 
   // Grade mensal simples centrada no mês atual
   const diasCalendario = useMemo(() => {
@@ -193,9 +198,22 @@ export function CronogramaPage() {
     };
   }, [todayIso]);
 
-  const handleRegar = (irrigacaoId: string, especie: string) => {
-    registerIrrigacao(irrigacaoId);
-    toast.success(`Rega de ${especie} registrada com data, hora e responsável.`);
+  const handleRegar = async (irrigacaoId: string, especie: string) => {
+    try {
+      await realizarIrrigacaoMutation.mutateAsync(irrigacaoId);
+      toast.success(`Rega de ${especie} registrada com data, hora e responsável.`);
+    } catch (err) {
+      toast.error(err instanceof DomainError ? err.mensagem : "Não foi possível registrar a rega.");
+    }
+  };
+
+  const handleDesfazer = async (irrigacaoId: string) => {
+    try {
+      await desfazerIrrigacaoMutation.mutateAsync(irrigacaoId);
+      toast.info("Irrigação reaberta como pendente.");
+    } catch (err) {
+      toast.error(err instanceof DomainError ? err.mensagem : "Não foi possível reabrir a irrigação.");
+    }
   };
 
   return (
@@ -237,8 +255,8 @@ export function CronogramaPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectItem value="todas">Todas as unidades ({visibleHortas.length})</SelectItem>
-              {visibleHortas.map((h) => (
+              <SelectItem value="todas">Todas as unidades ({hortas.length})</SelectItem>
+              {hortas.map((h) => (
                 <SelectItem key={h.id} value={h.id}>
                   {h.nome}
                 </SelectItem>
@@ -479,7 +497,7 @@ export function CronogramaPage() {
                             )}
                           </div>
                           <span className="text-xs text-muted-foreground">
-                            {ev.hortaNome} · {ev.canteiro} — {ev.meta}
+                            {ev.hortaNome} — {ev.meta}
                           </span>
                         </div>
                       </div>
@@ -490,10 +508,7 @@ export function CronogramaPage() {
                             type="button"
                             size="sm"
                             variant="ghost"
-                            onClick={() => {
-                              undoIrrigacao(ev.irrigacaoId!);
-                              toast.info("Irrigação reaberta como pendente.");
-                            }}
+                            onClick={() => handleDesfazer(ev.irrigacaoId!)}
                             className="min-h-11 sm:min-h-9 shrink-0 text-muted-foreground"
                           >
                             <RotateCcw data-icon="inline-start" />
@@ -539,7 +554,7 @@ export function CronogramaPage() {
                       <CheckCircle2 className="size-4 text-[var(--success)] mt-1 shrink-0" aria-hidden="true" />
                       <div className="flex flex-col gap-0.5">
                         <span className="text-sm font-semibold text-foreground">
-                          {especie?.nomePopular ?? "Plantio"} · {plantio?.canteiro}
+                          {especie?.nomePopular ?? "Plantio"}
                         </span>
                         <span className="text-xs text-muted-foreground">
                           {horta?.nome} · Prevista para {formatDateBr(irr.dataPrevista)}

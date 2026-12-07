@@ -49,10 +49,10 @@ Instruções para o agente que vai executar. Leia primeiro `PLANO_ADAPTACAO_FRON
   - Pronto quando: CRUD de hortas e espécies funciona nos 3 perfis e a página de Educação segue completa.
 
 ### Fase 3 · Plantios, cronograma e irrigações
-- [ ] **A3.1** `services/api/plantios.ts` + mapeador (situação com espaços: `em andamento`, `colhido parcialmente`). `POST /plantios` (usa o cronograma da resposta, sem segunda chamada), `GET/PATCH/DELETE /plantios/{id}`.
-- [ ] **A3.2** Capacidade excedida: exibir `detalhes.capacidade_livre` na mensagem. Suporte a `lote_mudas_id`.
-- [ ] **A3.3** `services/api/irrigacoes.ts`: `POST/DELETE /irrigacoes/{id}/realizar`, `GET /hortas/{id}/irrigacoes`, `GET /hortas/{id}/cronograma` (sempre com `data_inicio` e `data_fim`).
-- [ ] **A3.4** Ligar `PlantiosPage` e `CronogramaPage`. Exibir turnos manhã e tarde para alta necessidade de água.
+- [x] **A3.1** `services/api/plantios.ts` + mapeador (situação com espaços: `em andamento`, `colhido parcialmente`). `POST /plantios` (usa o cronograma da resposta, sem segunda chamada), `GET/PATCH/DELETE /plantios/{id}`.
+- [x] **A3.2** Capacidade excedida: exibir `detalhes.capacidade_livre` na mensagem. Suporte a `lote_mudas_id`.
+- [x] **A3.3** `services/api/irrigacoes.ts`: `POST/DELETE /irrigacoes/{id}/realizar`, `GET /hortas/{id}/irrigacoes`, `GET /hortas/{id}/cronograma` (sempre com `data_inicio` e `data_fim`).
+- [x] **A3.4** Ligar `PlantiosPage` e `CronogramaPage`. Exibir turnos manhã e tarde para alta necessidade de água.
   - Pronto quando: registrar plantio gera o cronograma, marcar e desfazer irrigação funciona, erro de capacidade mostra o número.
 
 ### Fase 4 · Colheitas e alertas
