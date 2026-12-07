@@ -126,6 +126,10 @@ Esta é a **lista fechada** de alterações de interface aceitas, porque a API n
 | Destinos da colheita | a API aceita consumo, venda, doacao, troca e outro | adotar esses cinco destinos, com rótulos em português |
 | Observações do lote de mudas | a API não tem o campo | ocultar o campo no cadastro do lote |
 | Destinar lote para plantio (baixa manual no viveiro) | a baixa para plantio sai do lote ao criar o plantio com lote; a API não tem essa rota | ocultar a escolha de finalidade e a horta destinatária; o diálogo fica só com doação |
+| Filtros de módulo da auditoria sem registro na API (colheitas, viveiro, espécies, hortas, notificações, usuários) | a API só registra plantio e irrigação | ocultar essas opções do filtro de módulo |
+| Filtro por operação e paginação da auditoria | a API filtra por operação e pagina com `limite` e `deslocamento` | acrescentar o filtro de operação e os botões Anterior / Próxima |
+| Botão "Restaurar dados de demonstração" (auditoria) | restaurava só o banco local | ocultar o botão |
+| Perfil de quem fez a ação e prefixo do hash da senha (responsáveis) | a API não devolve esses dados | ocultar o perfil na auditoria; mostrar "hash protegido" sem prefixo |
 
 Tudo o que não está nesta tabela (cores, espaçamentos, textos de interface, ordem dos itens, animações) **não deve ser tocado**.
 

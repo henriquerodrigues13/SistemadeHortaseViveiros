@@ -1,4 +1,10 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type {
   AlertaOperacional,
   Colheita,
@@ -12,6 +18,18 @@ import type {
 import { listarAlertas } from "./alertas";
 import { criarColheita, listarColheitas, resumoColheitas } from "./colheitas";
 import { alertaDaApi } from "./mappers/alerta";
+import { auditoriaDaApi, type RegistroAuditoriaTela } from "./mappers/auditoria";
+import { listarAuditoria, type FiltrosAuditoriaApi } from "./auditoria";
+import {
+  criarResponsavel,
+  listarResponsaveis,
+} from "./responsaveis";
+import {
+  formularioParaEntradaResponsavel,
+  responsavelDaApi,
+  type FormularioResponsavel,
+  type ResponsavelTela,
+} from "./mappers/responsavel";
 import {
   colheitaDaApi,
   type FormularioColheita,
@@ -74,6 +92,36 @@ const CHAVE_MOVIMENTACOES = ["movimentacoes-lotes"] as const;
 const CHAVE_COLHEITAS = ["colheitas"] as const;
 const CHAVE_ALERTAS = ["alertas"] as const;
 const CHAVE_RESUMO_COLHEITAS = ["resumo-colheitas"] as const;
+const CHAVE_RESPONSAVEIS = ["responsaveis"] as const;
+const CHAVE_AUDITORIA = ["auditoria"] as const;
+
+/** Responsáveis do escopo (Administrador vê os das suas hortas; Root, todos). */
+export function useResponsaveis() {
+  return useQuery({
+    queryKey: CHAVE_RESPONSAVEIS,
+    queryFn: async (): Promise<ResponsavelTela[]> =>
+      (await listarResponsaveis()).map(responsavelDaApi),
+  });
+}
+
+export function useCriarResponsavel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (form: FormularioResponsavel): Promise<ResponsavelTela> =>
+      responsavelDaApi(await criarResponsavel(formularioParaEntradaResponsavel(form))),
+    onSuccess: () => qc.invalidateQueries({ queryKey: CHAVE_RESPONSAVEIS }),
+  });
+}
+
+/** Trilha de auditoria por página. `deslocamento` vem de `pagina * limite`. */
+export function useAuditoria(filtros: FiltrosAuditoriaApi) {
+  return useQuery({
+    queryKey: [...CHAVE_AUDITORIA, filtros],
+    queryFn: async (): Promise<RegistroAuditoriaTela[]> =>
+      (await listarAuditoria(filtros)).map(auditoriaDaApi),
+    placeholderData: keepPreviousData,
+  });
+}
 
 /** Hortas ativas, já no modelo das telas (a API não lista inativas). */
 export function useHortas() {

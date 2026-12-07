@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { ClipboardCheck, RotateCcw, Search, Wrench } from "lucide-react";
-import { toast } from "sonner";
+import { ChevronLeft, ChevronRight, ClipboardCheck, Search, Wrench } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,43 +20,49 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { PERFIL_LABEL } from "@/domain/labels";
-import { formatDateTimeBr, normalizeText } from "@/domain/rules";
-import type { RegistroAuditoria } from "@/domain/types";
+import { normalizeText } from "@/domain/rules";
+import { useAuditoria } from "@/services/api/hooks";
+import { ENTIDADE_LABEL, formatarDataHoraUtcMenos3 } from "@/services/api/mappers/auditoria";
 import { useSemeia } from "@/services/store";
 
-const ENTIDADE_LABEL: Record<RegistroAuditoria["entidade"], string> = {
-  plantio: "Plantio",
-  irrigacao: "Irrigação",
-  colheita: "Colheita",
-  especie: "Espécie",
-  horta: "Horta / Viveiro",
-  usuario: "Usuário",
-  viveiro: "Viveiro",
-  notificacao: "Notificação",
-};
+/** Registros por página. A API aceita até 500. */
+const LIMITE = 25;
 
 export function AuditoriaPage() {
-  const { db, currentUser, visibleAuditoria, resetDemoData } = useSemeia();
+  // Usado só pelo painel do Administrador Hoot (parâmetros locais, ver fase 7).
+  const { db, currentUser } = useSemeia();
   const [busca, setBusca] = useState("");
   const [entidadeFiltro, setEntidadeFiltro] = useState("todas");
+  const [operacaoFiltro, setOperacaoFiltro] = useState("todas");
+  const [pagina, setPagina] = useState(0);
 
+  const { data: registros = [], error, isPlaceholderData } = useAuditoria({
+    entidade: entidadeFiltro === "todas" ? undefined : (entidadeFiltro as "plantio" | "irrigacao"),
+    operacao: operacaoFiltro === "todas" ? undefined : (operacaoFiltro as "criar" | "alterar" | "remover"),
+    limite: LIMITE,
+    deslocamento: pagina * LIMITE,
+  });
+
+  // A API não busca por texto: o filtro de texto vale só para a página carregada.
   const filtrados = useMemo(() => {
     const q = normalizeText(busca);
-    return visibleAuditoria.filter((a) => {
-      if (entidadeFiltro !== "todas" && a.entidade !== entidadeFiltro) return false;
-      if (!q) return true;
-      return (
-        normalizeText(a.resumo).includes(q) ||
-        normalizeText(a.usuarioNome).includes(q)
-      );
-    });
-  }, [visibleAuditoria, busca, entidadeFiltro]);
+    if (!q) return registros;
+    return registros.filter(
+      (a) => normalizeText(a.resumo).includes(q) || normalizeText(a.usuarioNome).includes(q),
+    );
+  }, [registros, busca]);
 
-  const handleReset = async () => {
-    await resetDemoData();
-    toast.success("Dados de demonstração restaurados para o estado inicial.");
+  const mudarEntidade = (valor: string) => {
+    setEntidadeFiltro(valor);
+    setPagina(0);
   };
+
+  const mudarOperacao = (valor: string) => {
+    setOperacaoFiltro(valor);
+    setPagina(0);
+  };
+
+  const temProxima = registros.length === LIMITE && !isPlaceholderData;
 
   return (
     <div className="flex flex-col gap-6">
@@ -68,14 +74,9 @@ export function AuditoriaPage() {
               : "Trilha de Auditoria das Operações"}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Registro permanente de data, hora e usuário responsável por criações, edições, irrigações, colheitas e baixas de mudas.
+            Registro permanente de data, hora e usuário responsável por criações, alterações e remoções de plantios e irrigações. Horários em UTC-3.
           </p>
         </div>
-
-        <Button type="button" variant="outline" onClick={handleReset} className="shrink-0">
-          <RotateCcw data-icon="inline-start" />
-          Restaurar dados de demonstração
-        </Button>
       </div>
 
       {/* Painel exclusivo do Administrador Hoot */}
@@ -118,45 +119,60 @@ export function AuditoriaPage() {
 
       {/* Filtros */}
       <div className="rounded-xl border bg-card p-4 grid grid-cols-1 sm:grid-cols-12 gap-3">
-        <div className="sm:col-span-7 relative">
+        <div className="sm:col-span-5 relative">
           <Search className="size-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
           <Input
             type="search"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder="Filtrar por usuário ou descrição..."
+            placeholder="Filtrar nesta página por usuário ou descrição..."
             aria-label="Filtrar registros de auditoria"
             className="pl-9"
           />
         </div>
-        <div className="sm:col-span-5">
-          <Select value={entidadeFiltro} onValueChange={setEntidadeFiltro}>
+        <div className="sm:col-span-3">
+          <Select value={entidadeFiltro} onValueChange={mudarEntidade}>
             <SelectTrigger aria-label="Filtrar por módulo">
               <SelectValue placeholder="Todos os módulos" />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem value="todas">Todos os módulos ({filtrados.length})</SelectItem>
+                <SelectItem value="todas">Todos os módulos</SelectItem>
                 <SelectItem value="plantio">Plantios</SelectItem>
                 <SelectItem value="irrigacao">Irrigações</SelectItem>
-                <SelectItem value="colheita">Colheitas</SelectItem>
-                <SelectItem value="viveiro">Viveiro & Mudas</SelectItem>
-                <SelectItem value="especie">Espécies</SelectItem>
-                <SelectItem value="horta">Hortas & Viveiros</SelectItem>
-                <SelectItem value="notificacao">Notificações / E-mail</SelectItem>
-                <SelectItem value="usuario">Usuários</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="sm:col-span-4">
+          <Select value={operacaoFiltro} onValueChange={mudarOperacao}>
+            <SelectTrigger aria-label="Filtrar por operação">
+              <SelectValue placeholder="Todas as operações" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="todas">Todas as operações</SelectItem>
+                <SelectItem value="criar">Criação</SelectItem>
+                <SelectItem value="alterar">Alteração</SelectItem>
+                <SelectItem value="remover">Remoção</SelectItem>
               </SelectGroup>
             </SelectContent>
           </Select>
         </div>
       </div>
 
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error.message}</AlertDescription>
+        </Alert>
+      ) : null}
+
       {/* Tabela */}
       <section className="rounded-xl border bg-card overflow-hidden">
         <Table>
           <TableHeader className="bg-surface-subtle/60">
             <TableRow>
-              <TableHead>Data e hora</TableHead>
+              <TableHead>Data e hora (UTC-3)</TableHead>
               <TableHead>Usuário</TableHead>
               <TableHead>Módulo</TableHead>
               <TableHead>Operação registrada</TableHead>
@@ -173,11 +189,10 @@ export function AuditoriaPage() {
               filtrados.map((a) => (
                 <TableRow key={a.id}>
                   <TableCell className="font-mono text-xs whitespace-nowrap">
-                    {formatDateTimeBr(a.dataHora)}
+                    {formatarDataHoraUtcMenos3(a.dataHoraUtc)}
                   </TableCell>
-                  <TableCell className="text-xs">
-                    <div className="font-semibold text-foreground">{a.usuarioNome}</div>
-                    <div className="text-muted-foreground">{PERFIL_LABEL[a.usuarioPerfil]}</div>
+                  <TableCell className="text-xs font-semibold text-foreground">
+                    {a.usuarioNome}
                   </TableCell>
                   <TableCell>
                     <Badge variant="outline" className="text-xs gap-1">
@@ -185,13 +200,42 @@ export function AuditoriaPage() {
                       {ENTIDADE_LABEL[a.entidade]}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-sm text-foreground">{a.resumo}</TableCell>
+                  <TableCell className="text-sm text-foreground">
+                    {a.resumo}
+                  </TableCell>
                 </TableRow>
               ))
             )}
           </TableBody>
         </Table>
       </section>
+
+      {/* Paginação (a API não informa o total: a próxima página existe se esta veio cheia) */}
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <span className="text-muted-foreground">Página {pagina + 1}</span>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={pagina === 0}
+            onClick={() => setPagina((p) => Math.max(0, p - 1))}
+          >
+            <ChevronLeft data-icon="inline-start" />
+            Anterior
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!temProxima}
+            onClick={() => setPagina((p) => p + 1)}
+          >
+            Próxima
+            <ChevronRight data-icon="inline-end" />
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

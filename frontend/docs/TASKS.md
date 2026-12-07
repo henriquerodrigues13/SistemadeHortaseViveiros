@@ -67,8 +67,8 @@ Instruções para o agente que vai executar. Leia primeiro `PLANO_ADAPTACAO_FRON
   - Pronto quando: lote, doação e histórico funcionam e o saldo nunca aparece negativo.
 
 ### Fase 6 · Responsáveis e auditoria
-- [ ] **A6.1** `services/api/responsaveis.ts`: `POST/GET /responsaveis`, `GET/PATCH /responsaveis/{id}` (editar só nome, telefone e horta; inativar conforme o OpenAPI). Ligar `UsuariosPage`.
-- [ ] **A6.2** `services/api/auditoria.ts`: `GET /auditoria` com `limite` (máx. 500) e `deslocamento`. Paginação na `AuditoriaPage` e conversão de UTC para UTC-3 na exibição. Filtros por entidade e operação.
+- [x] **A6.1** `services/api/responsaveis.ts`: `POST/GET /responsaveis`, `GET/PATCH /responsaveis/{id}` (editar só nome, telefone e horta; inativar conforme o OpenAPI). Ligar `UsuariosPage`.
+- [x] **A6.2** `services/api/auditoria.ts`: `GET /auditoria` com `limite` (máx. 500) e `deslocamento`. Paginação na `AuditoriaPage` e conversão de UTC para UTC-3 na exibição. Filtros por entidade e operação.
   - Pronto quando: administrador gerencia responsáveis, inativado não entra, auditoria pagina e mostra horário local.
 
 ### Fase 7 · Privacidade, erros e limpeza

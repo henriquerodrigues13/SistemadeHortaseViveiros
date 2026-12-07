@@ -32,10 +32,12 @@ import {
 } from "@/components/ui/table";
 import { PERFIL_LABEL } from "@/domain/labels";
 import { DomainError } from "@/domain/types";
-import { useSemeia } from "@/services/store";
+import { useCriarResponsavel, useHortas, useResponsaveis } from "@/services/api/hooks";
 
 export function UsuariosPage() {
-  const { db, currentUser, visibleHortas, registerResponsavel } = useSemeia();
+  const { data: visibleHortas = [] } = useHortas();
+  const { data: usuariosVisiveis = [], error: erroLista } = useResponsaveis();
+  const criarMutation = useCriarResponsavel();
 
   const [modalOpen, setModalOpen] = useState(false);
   const [nome, setNome] = useState("");
@@ -46,20 +48,9 @@ export function UsuariosPage() {
   const [erro, setErro] = useState<string | null>(null);
   const [campoErro, setCampoErro] = useState<string | null>(null);
 
-  const usuariosVisiveis = useMemo(() => {
-    if (!db || !currentUser) return [];
-    if (currentUser.perfil === "hoot") return db.usuarios;
-    if (currentUser.perfil === "admin") {
-      return db.usuarios.filter(
-        (u) => u.id === currentUser.id || u.criadoPorAdminId === currentUser.id,
-      );
-    }
-    return [];
-  }, [db, currentUser]);
-
   const hortaMap = useMemo(
-    () => new Map((db?.hortas ?? []).map((h) => [h.id, h])),
-    [db?.hortas],
+    () => new Map(visibleHortas.map((h) => [h.id, h])),
+    [visibleHortas],
   );
 
   const abrirModal = () => {
@@ -78,7 +69,7 @@ export function UsuariosPage() {
     setErro(null);
     setCampoErro(null);
     try {
-      const novo = await registerResponsavel({
+      const novo = await criarMutation.mutateAsync({
         nome,
         email,
         telefone,
@@ -131,6 +122,12 @@ export function UsuariosPage() {
         </AlertDescription>
       </Alert>
 
+      {erroLista ? (
+        <Alert variant="destructive">
+          <AlertDescription>{erroLista.message}</AlertDescription>
+        </Alert>
+      ) : null}
+
       <section className="rounded-xl border bg-card overflow-hidden">
         <Table>
           <TableHeader className="bg-surface-subtle/60">
@@ -164,7 +161,7 @@ export function UsuariosPage() {
                   {u.hortaId ? hortaMap.get(u.hortaId)?.nome ?? u.hortaId : "Escopo administrativo"}
                 </TableCell>
                 <TableCell className="font-mono text-[11px] text-muted-foreground">
-                  {u.senhaHash.split("$")[0]} · hash protegido
+                  hash protegido
                 </TableCell>
               </TableRow>
             ))}
