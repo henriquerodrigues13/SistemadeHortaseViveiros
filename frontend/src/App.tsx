@@ -1,5 +1,7 @@
+import { useEffect } from "react";
 import { MotionConfig } from "motion/react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { Toaster } from "@/components/ui/sonner";
@@ -18,6 +20,17 @@ import { PlantiosPage } from "@/pages/PlantiosPage";
 import { UsuariosPage } from "@/pages/UsuariosPage";
 import { ViveiroPage } from "@/pages/ViveiroPage";
 import { SemeiaProvider } from "@/services/store";
+import { consumirAvisoSessao } from "@/services/api/sessao";
+
+/** Mostra o aviso de sessão expirada uma única vez após o redirecionamento ao login. */
+function AvisoSessao() {
+  useEffect(() => {
+    if (consumirAvisoSessao()) {
+      toast.warning("Sua sessão expirou. Entre novamente.");
+    }
+  }, []);
+  return null;
+}
 
 export function App() {
   return (
@@ -58,6 +71,7 @@ export function App() {
             </Routes>
           </BrowserRouter>
           <Toaster richColors position="bottom-right" />
+          <AvisoSessao />
         </TooltipProvider>
       </SemeiaProvider>
     </MotionConfig>

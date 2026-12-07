@@ -22,10 +22,10 @@ const saida = "src/services/api/generated/schema.d.ts";
 const url = `${base}/openapi.json`;
 
 console.log(`Gerando tipos a partir de ${url}`);
-const resultado = spawnSync("npx", ["openapi-typescript", url, "-o", saida], {
+const cli = resolve(raiz, "node_modules/openapi-typescript/bin/cli.js");
+const resultado = spawnSync(process.execPath, [cli, url, "-o", saida], {
   cwd: raiz,
   stdio: "inherit",
-  shell: true,
 });
 
 if (resultado.status !== 0) {

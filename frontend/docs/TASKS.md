@@ -21,15 +21,15 @@ Instruções para o agente que vai executar. Leia primeiro `PLANO_ADAPTACAO_FRON
 ## PARTE A: Front-end
 
 ### Fase 0 · Fundação
-- [ ] **A0.1** Subir o backend localmente (`uvicorn backend.app.main:app --port 8000`, migrações aplicadas, `.env` de desenvolvimento) e confirmar `/docs`.
+- [x] **A0.1** Subir o backend localmente (`uvicorn backend.app.main:app --port 8000`, migrações aplicadas, `.env` de desenvolvimento) e confirmar `/docs`.
   - Pronto quando: `GET /openapi.json` responde 200.
-- [ ] **A0.2** Instalar `@tanstack/react-query` e `openapi-typescript`. Criar o script `npm run gen:api` que gera `src/services/api/generated/schema.d.ts` a partir de `<VITE_API_URL>/openapi.json`.
+- [x] **A0.2** Instalar `@tanstack/react-query` e `openapi-typescript`. Criar o script `npm run gen:api` que gera `src/services/api/generated/schema.d.ts` a partir de `<VITE_API_URL>/openapi.json`.
   - Pronto quando: o arquivo é gerado e o `typecheck` passa.
-- [ ] **A0.3** Ajustar `.env.example`: `VITE_API_URL=http://localhost:8000` (sem `/api/v1`). Remover `VITE_DATA_MODE`.
-- [ ] **A0.4** Reescrever `services/apiClient.ts` como `services/api/client.ts`: base URL, `Authorization: Bearer`, JSON, erro convertido em `DomainError` (`codigo`, `mensagem`, `campo`, `detalhes`; tratar também a lista `erros` do 422 `VALIDACAO`).
-- [ ] **A0.5** Tratar **401**: limpar a sessão, redirecionar a `/login` com aviso de sessão expirada.
-- [ ] **A0.6** Aviso de "acordando o servidor" quando uma chamada passar de alguns segundos (a API no Render hiberna). Reaproveitar o `sonner` já existente.
-- [ ] **A0.7** Provedor do TanStack Query em `main.tsx`.
+- [x] **A0.3** Ajustar `.env.example`: `VITE_API_URL=http://localhost:8000` (sem `/api/v1`). Remover `VITE_DATA_MODE`.
+- [x] **A0.4** Reescrever `services/apiClient.ts` como `services/api/client.ts`: base URL, `Authorization: Bearer`, JSON, erro convertido em `DomainError` (`codigo`, `mensagem`, `campo`, `detalhes`; tratar também a lista `erros` do 422 `VALIDACAO`).
+- [x] **A0.5** Tratar **401**: limpar a sessão, redirecionar a `/login` com aviso de sessão expirada.
+- [x] **A0.6** Aviso de "acordando o servidor" quando uma chamada passar de alguns segundos (a API no Render hiberna). Reaproveitar o `sonner` já existente.
+- [x] **A0.7** Provedor do TanStack Query em `main.tsx`.
   - Pronto quando (fase): chamada de teste funciona, 401 redireciona, tipos gerados.
 
 ### Fase 1 · Login, sessão e cadastro
