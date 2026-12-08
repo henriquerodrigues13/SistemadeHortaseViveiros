@@ -1,0 +1,52 @@
+# Blueprint do Render para a API (plano B2). O front é publicado à parte (Parte C).
+# Passo a passo no backend/README.md, seção "Publicação no Render".
+services:
+  - type: web
+    name: hortas-viveiros-api
+    runtime: python
+    plan: free
+    region: oregon
+    # Instala as dependências declaradas no pyproject.toml.
+    buildCommand: pip install .
+    # A pasta backend/data não vai para o git: criamos antes do banco.
+    # As migrações rodam a cada início. O seed (Root e demonstração) roda na inicialização da API.
+    startCommand: mkdir -p backend/data && alembic upgrade head && uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
+    # /openapi.json não exige login e responde se a API subiu.
+    healthCheckPath: /openapi.json
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: AMBIENTE
+        value: producao
+      - key: DATABASE_URL
+        value: sqlite:///./backend/data/hortas.db
+      # Gerado pelo Render e mantido entre deploys.
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: JWT_EXPIRA_MINUTOS
+        value: 60
+      # Administrador Hoot (criado na primeira inicialização). Preencher no painel.
+      - key: ADMIN_HOOT_NOME
+        sync: false
+      - key: ADMIN_HOOT_EMAIL
+        sync: false
+      - key: ADMIN_HOOT_SENHA
+        sync: false
+      # Contas de demonstração (seed). Sem elas, o seed de demonstração não roda.
+      - key: DEMO_ADM_EMAIL
+        sync: false
+      - key: DEMO_ADM_SENHA
+        sync: false
+      - key: DEMO_REP_EMAIL
+        sync: false
+      - key: DEMO_REP_SENHA
+        sync: false
+      # Endereço do front publicado, em lista JSON. Ex.: ["https://hortas-front.onrender.com"]
+      - key: CORS_ORIGINS
+        sync: false
+      - key: EMAIL_MODO
+        value: console
+      - key: EMAIL_REMETENTE
+        value: hortas@exemplo.com

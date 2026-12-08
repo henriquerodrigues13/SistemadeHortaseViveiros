@@ -53,6 +53,14 @@ class settings(BaseSettings):
     smtp_usuario: str = ""
     smtp_senha: SecretStr = SecretStr("")
 
+    # Contas de demonstração (opcionais). Sem as senhas, o seed de demonstração não roda.
+    demo_adm_nome: str = "Administradora de Demonstração"
+    demo_adm_email: str | None = None
+    demo_adm_senha: SecretStr | None = None
+    demo_rep_nome: str = "Responsável de Demonstração"
+    demo_rep_email: str | None = None
+    demo_rep_senha: SecretStr | None = None
+
     @field_validator("email_resumo_hora")
     @classmethod
     def validar_hora_do_resumo(cls, valor: str) -> str:
@@ -61,10 +69,6 @@ class settings(BaseSettings):
         except ValueError as erro:
             raise ValueError("EMAIL_RESUMO_HORA deve estar no formato HH:MM, como 07:00") from erro
         return valor
-
-    @property
-    def cors_origens_lista(self) -> list[str]:
-        return [o.strip() for o in self.cors_origens.split(",") if o.strip()]
 
 
 @lru_cache

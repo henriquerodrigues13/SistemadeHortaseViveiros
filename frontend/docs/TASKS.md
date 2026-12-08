@@ -92,12 +92,12 @@ Instruções para o agente que vai executar. Leia primeiro `PLANO_ADAPTACAO_FRON
 
 > Estas tarefas mexem no repositório do backend. Só execute depois de a Parte A estar funcionando localmente, ou em paralelo se pedido.
 
-- [ ] **B1** Remover a rota de teste `GET /auth/so-root` e seus testes. Rodar `python -m pytest backend/tests` (tudo verde).
-- [ ] **B2** Criar `render.yaml` (ou documentar o passo a passo do painel): serviço web Python gratuito, build `pip install -r requirements.txt` (ou equivalente), comando de início `alembic upgrade head && python -m <seed> && uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT`.
-- [ ] **B3** Seed de demonstração, idempotente e executado na inicialização (o banco zera a cada hibernação): 1 administrador e 1 responsável com e-mails e senhas de demonstração, 1 horta, 1 viveiro, algumas espécies (alface, couve, jambu, açaí...), 1 plantio com cronograma e 1 lote de mudas. Senhas de demonstração vêm de variáveis de ambiente, não do código.
-- [ ] **B4** Documentar as variáveis de ambiente do Render: `JWT_SECRET_KEY`, `ADMIN_HOOT_NOME`, `ADMIN_HOOT_EMAIL`, `ADMIN_HOOT_SENHA`, `AMBIENTE=producao`, `EMAIL_MODO=console`, `CORS_ORIGINS` (endereço do front, formato de lista JSON).
-- [ ] **B5** Decidir e aplicar: `POST /auth/cadastro` fica aberto na demonstração? `/docs` fica ligado? (recomendação: ambos ligados, registrando a decisão no README).
-- [ ] **B6** Atualizar o README do backend com a estrutura final e os comandos de deploy. Marcar os itens da issue BE-31 (#31): escolher onde publicar (Render), servidor de e-mail (modo console, fora do escopo), SQLite (dados zeram, mitigado pelo seed), API acessível por um link.
+- [x] **B1** Remover a rota de teste `GET /auth/so-root` e seus testes. Rodar `python -m pytest backend/tests` (tudo verde).
+- [x] **B2** Criar `render.yaml` (ou documentar o passo a passo do painel): serviço web Python gratuito, build `pip install -r requirements.txt` (ou equivalente), comando de início `alembic upgrade head && python -m <seed> && uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT`.
+- [x] **B3** Seed de demonstração, idempotente e executado na inicialização (o banco zera a cada hibernação): 1 administrador e 1 responsável com e-mails e senhas de demonstração, 1 horta, 1 viveiro, algumas espécies (alface, couve, jambu, açaí...), 1 plantio com cronograma e 1 lote de mudas. Senhas de demonstração vêm de variáveis de ambiente, não do código.
+- [x] **B4** Documentar as variáveis de ambiente do Render: `JWT_SECRET_KEY`, `ADMIN_HOOT_NOME`, `ADMIN_HOOT_EMAIL`, `ADMIN_HOOT_SENHA`, `AMBIENTE=producao`, `EMAIL_MODO=console`, `CORS_ORIGINS` (endereço do front, formato de lista JSON).
+- [x] **B5** Decidir e aplicar: `POST /auth/cadastro` fica aberto na demonstração? `/docs` fica ligado? (recomendação: ambos ligados, registrando a decisão no README).
+- [x] **B6** Atualizar o README do backend com a estrutura final e os comandos de deploy. Marcar os itens da issue BE-31 (#31): escolher onde publicar (Render), servidor de e-mail (modo console, fora do escopo), SQLite (dados zeram, mitigado pelo seed), API acessível por um link.
 
 ## PARTE C: Publicação do front
 

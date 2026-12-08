@@ -17,12 +17,13 @@ from backend.app.core.config import get_settings
 from backend.app.core.deps import get_usuario_atual
 from backend.app.core.exceptions import *
 from backend.app import models
-from backend.app.core.seed import criar_root_se_nao_existir
+from backend.app.core.seed import criar_demonstracao_se_nao_existir, criar_root_se_nao_existir
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     with SessionLocal() as db:
         criar_root_se_nao_existir(db)
+        criar_demonstracao_se_nao_existir(db)
     yield
 
 app = FastAPI(title="Hortas e Viveiros Comunitários - API", lifespan=lifespan)
