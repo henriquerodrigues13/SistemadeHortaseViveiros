@@ -43,7 +43,7 @@ O arquivo `backend/.env` é lido automaticamente. Copie `.env.example` (na raiz)
 | `DEMO_REP_NOME`, `DEMO_REP_EMAIL`, `DEMO_REP_SENHA` | para demonstração | responsável de demonstração |
 | `DATABASE_URL` | não | padrão `sqlite:///./data/hortas.db` |
 | `AMBIENTE` | não | `desenvolvimento` ou `producao` (`producao` no Render) |
-| `CORS_ORIGINS` | sim em produção | origens do front, **em lista JSON**: `["https://seu-front.onrender.com"]` |
+| `CORS_ORIGINS` | sim em produção | origens do front, **em lista JSON**: `["https://seu-front.vercel.app"]` |
 | `EMAIL_MODO` | não (`console`) | `console` escreve no log; `smtp` envia de verdade (fora do escopo) |
 | `TEMPO_RESPOSTA_MAX_SEGUNDOS`, `ALERTA_ANTECEDENCIA_DIAS`, `EMAIL_REENVIO_INTERVALO_MIN`, `EMAIL_REENVIO_MAX_TENTATIVAS` | não | parâmetros dos requisitos |
 

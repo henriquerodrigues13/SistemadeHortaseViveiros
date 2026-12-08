@@ -7,7 +7,7 @@ Projeto integrado (FASI/UFPA, Cametá). Frontend em React (`frontend/`) e API em
 
 ## Publicação
 
-- Front (site): `PREENCHER_APÓS_DEPLOY`
+- Front (site, Vercel): `PREENCHER_APÓS_DEPLOY`
 - API (FastAPI): [https://hortas-viveiros-api.onrender.com](https://hortas-viveiros-api.onrender.com) (documentação interativa em `/docs`)
 
 Contas de demonstração (e-mail e senha ficam nas variáveis de ambiente do Render, não neste arquivo). Cada uma aparece como botão de acesso rápido na tela de login do front:
@@ -18,4 +18,4 @@ Contas de demonstração (e-mail e senha ficam nas variáveis de ambiente do Ren
 
 Os botões de acesso rápido só funcionam se as variáveis `VITE_DEMO_*` do front estiverem iguais às da API.
 
-O deploy usa o `render.yaml` da raiz (Blueprint): um serviço para a API e outro para o front (site estático com reescrita de rotas para `/index.html`).
+O deploy da API usa o `render.yaml` da raiz (Blueprint do Render). O front fica na Vercel, com a configuração em `frontend/vercel.json` (reescrita de rotas para `/index.html`).

@@ -101,8 +101,8 @@ Instruções para o agente que vai executar. Leia primeiro `PLANO_ADAPTACAO_FRON
 
 ## PARTE C: Publicação do front
 
-- [x] **C1** Site estático definido no `render.yaml` (Render Static Site): `rootDir frontend`, `npm ci && npm run build`, saída `dist`, `VITE_API_URL` e `VITE_DEMO_*` como variáveis a preencher. Falta criar o serviço no Render e preencher as variáveis.
-- [x] **C2** Regra `/* → /index.html` no `render.yaml`. Confirmada só na configuração; falta testar `/plantios` recarregando em produção (C4).
+- [x] **C1** Site na Vercel, com `frontend/vercel.json` (framework vite, `npm run build`, saída `dist`). Falta criar o projeto na Vercel (Root Directory `frontend`) e preencher `VITE_API_URL` e `VITE_DEMO_*`.
+- [x] **C2** Reescrita `/(.*) → /index.html` em `frontend/vercel.json`. Confirmada só na configuração; falta testar `/plantios` recarregando em produção (C4).
 - [ ] **C3** Colocar o endereço do front em `CORS_ORIGINS` no backend e reiniciar. Depende do endereço publicado.
 - [ ] **C4** Rodar o roteiro de aceite (seção 7 do plano) em produção, incluindo recarregar `/plantios` sem dar 404 e testar com a API hibernada. Depende de C1 e C3 e de um navegador.
 - [ ] **C5** Parcial: seção "Publicação" no README com os campos dos dois links e as contas de demonstração. Faltam os endereços reais (depois do deploy).
