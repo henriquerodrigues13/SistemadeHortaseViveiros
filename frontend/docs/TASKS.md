@@ -101,11 +101,11 @@ Instruções para o agente que vai executar. Leia primeiro `PLANO_ADAPTACAO_FRON
 
 ## PARTE C: Publicação do front
 
-- [ ] **C1** Criar o site estático (Render Static Site, Cloudflare Pages, Netlify ou Vercel): build `npm run build`, saída `dist`, `VITE_API_URL` apontando para a API publicada.
-- [ ] **C2** Regra de redirecionamento de todas as rotas para `/index.html` (o app usa `BrowserRouter`).
-- [ ] **C3** Colocar o endereço do front em `CORS_ORIGINS` no backend e reiniciar.
-- [ ] **C4** Rodar o roteiro de aceite (seção 7 do plano) em produção, incluindo recarregar `/plantios` sem dar 404 e testar com a API hibernada.
-- [ ] **C5** Registrar no README os dois links (front e API) e as contas de demonstração.
+- [x] **C1** Site estático definido no `render.yaml` (Render Static Site): `rootDir frontend`, `npm ci && npm run build`, saída `dist`, `VITE_API_URL` e `VITE_DEMO_*` como variáveis a preencher. Falta criar o serviço no Render e preencher as variáveis.
+- [x] **C2** Regra `/* → /index.html` no `render.yaml`. Confirmada só na configuração; falta testar `/plantios` recarregando em produção (C4).
+- [ ] **C3** Colocar o endereço do front em `CORS_ORIGINS` no backend e reiniciar. Depende do endereço publicado.
+- [ ] **C4** Rodar o roteiro de aceite (seção 7 do plano) em produção, incluindo recarregar `/plantios` sem dar 404 e testar com a API hibernada. Depende de C1 e C3 e de um navegador.
+- [ ] **C5** Parcial: seção "Publicação" no README com os campos dos dois links e as contas de demonstração. Faltam os endereços reais (depois do deploy).
 
 ---
 

@@ -50,3 +50,34 @@ services:
         value: console
       - key: EMAIL_REMETENTE
         value: hortas@exemplo.com
+
+  # Front (Parte C): site estático com o build do Vite.
+  - type: web
+    name: hortas-viveiros-front
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    # Rotas do BrowserRouter: qualquer caminho (ex.: /plantios) volta para o index.html, sem 404 ao recarregar.
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      # Lidas no build: preencher antes do primeiro deploy e refazer o deploy se mudarem.
+      - key: VITE_API_URL
+        sync: false
+      - key: VITE_DEMO_ROOT_EMAIL
+        sync: false
+      - key: VITE_DEMO_ROOT_SENHA
+        sync: false
+      - key: VITE_DEMO_ADM_EMAIL
+        sync: false
+      - key: VITE_DEMO_ADM_SENHA
+        sync: false
+      - key: VITE_DEMO_REP_EMAIL
+        sync: false
+      - key: VITE_DEMO_REP_SENHA
+        sync: false
