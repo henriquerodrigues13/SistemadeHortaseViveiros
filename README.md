@@ -8,7 +8,7 @@ Projeto integrado (FASI/UFPA, Cametá). Frontend em React (`frontend/`) e API em
 ## Publicação
 
 - Front (site): `PREENCHER_APÓS_DEPLOY`
-- API (FastAPI): `PREENCHER_APÓS_DEPLOY` (documentação interativa em `/docs`)
+- API (FastAPI): [https://hortas-viveiros-api.onrender.com](https://hortas-viveiros-api.onrender.com) (documentação interativa em `/docs`)
 
 Contas de demonstração (e-mail e senha ficam nas variáveis de ambiente do Render, não neste arquivo). Cada uma aparece como botão de acesso rápido na tela de login do front:
 
