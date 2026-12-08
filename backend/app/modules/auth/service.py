@@ -1,6 +1,7 @@
 from backend.app.core.exceptions import NaoAutenticado, Conflito
 from backend.app.core.security import gerar_hash_senha, verificar_senha, criar_token_acesso
 from backend.app.modules.usuarios.models import Usuario
+from backend.app.modules.auth.schemas import CadastroAdministrador, LoginEntrada
 from backend.app.modules.usuarios.service import buscar_por_email, criar_administrador
 from sqlalchemy.orm import Session
 
